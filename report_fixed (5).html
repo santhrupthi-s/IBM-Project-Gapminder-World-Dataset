@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gapminder — Data Story</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+/* ── RESET ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── BODY / ROOT ── */
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+  font-size: 14px; line-height: 1.6;
+  background: #0f172a;
+  color: #e2e8f0;
+  display: flex; flex-direction: column;
+}
+
+/* ── TOP BAR ── */
+#topbar {
+  flex-shrink: 0;
+  background: #0f172a;
+  border-bottom: 1px solid #1e293b;
+  padding: 0 24px;
+  height: 52px;
+  display: flex; align-items: center; gap: 16px;
+}
+#topbar .logo { font-size: 1rem; font-weight: 700; color: #f1f5f9; letter-spacing: -0.3px; }
+#topbar .logo span { color: #3b82f6; }
+#topbar .sub  { font-size: 0.75rem; color: #64748b; }
+#topbar .badge {
+  margin-left: auto;
+  background: #1e293b; border: 1px solid #334155;
+  border-radius: 20px; padding: 3px 12px;
+  font-size: 0.72rem; color: #94a3b8;
+}
+
+/* ── MAIN 3-PANEL SHELL ── */
+#shell {
+  flex: 1; min-height: 0;
+  display: grid;
+  grid-template-columns: 20% 60% 20%;
+}
+
+/* ═══════════════════════════════════════
+   LEFT PANEL — Navigation
+═══════════════════════════════════════ */
+#left-panel {
+  background: #0f172a;
+  border-right: 1px solid #1e293b;
+  overflow-y: auto;
+  padding: 20px 0;
+  display: flex; flex-direction: column; gap: 0;
+}
+.nav-section-label {
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
+  color: #475569; text-transform: uppercase;
+  padding: 10px 20px 6px;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 20px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  transition: background 0.15s, border-color 0.15s;
+  color: #94a3b8;
+  font-size: 0.82rem;
+}
+.nav-item:hover { background: #1e293b; color: #e2e8f0; }
+.nav-item.active {
+  border-left-color: #3b82f6;
+  background: #1e293b;
+  color: #f1f5f9;
+  font-weight: 600;
+}
+.nav-item .nav-icon {
+  width: 22px; height: 22px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; flex-shrink: 0;
+  background: #1e293b;
+}
+.nav-item.active .nav-icon { background: #1d4ed8; }
+.nav-divider { height: 1px; background: #1e293b; margin: 10px 20px; }
+
+/* KPI strip in left panel */
+.kpi-strip { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.kpi-item {
+  background: #1e293b; border: 1px solid #334155;
+  border-radius: 8px; padding: 10px 14px;
+}
+.kpi-val { font-size: 1.3rem; font-weight: 700; color: #3b82f6; line-height: 1; }
+.kpi-lbl { font-size: 0.68rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+
+/* ═══════════════════════════════════════
+   CENTER PANEL — Story / Charts
+═══════════════════════════════════════ */
+#center-panel {
+  position: relative;
+  background: #0f172a;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
+/* Each "chapter" is a section */
+.chapter {
+  min-height: 100%;
+  padding: 32px 32px 48px;
+  border-bottom: 1px solid #1e293b;
+  /* keep hidden chapters laid out (not display:none) so charts get a real size */
+  display: block;
+  position: absolute; top: 0; left: 0; width: 100%;
+  height: 0; overflow: hidden; visibility: hidden; padding-top: 0; padding-bottom: 0;
+}
+.chapter.active { position: relative; height: auto; overflow: visible; visibility: visible; padding-top: 32px; padding-bottom: 48px; }
+
+.chapter-header { margin-bottom: 24px; }
+.chapter-tag {
+  display: inline-block;
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: #3b82f6;
+  background: #1e3a5f; border-radius: 4px; padding: 2px 8px;
+  margin-bottom: 8px;
+}
+.chapter-title {
+  font-size: 1.5rem; font-weight: 700; color: #f1f5f9;
+  letter-spacing: -0.5px; line-height: 1.3;
+}
+.chapter-desc {
+  font-size: 0.85rem; color: #94a3b8;
+  margin-top: 6px; max-width: 580px; line-height: 1.65;
+}
+
+/* Chart cards inside chapter */
+.chart-row { display: grid; gap: 16px; margin-top: 20px; }
+.chart-row.cols-2 { grid-template-columns: 1fr 1fr; }
+.chart-row.cols-1 { grid-template-columns: 1fr; }
+.chart-card {
+  background: #1e293b; border: 1px solid #334155;
+  border-radius: 10px; padding: 18px;
+}
+.chart-card-title {
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: #64748b; margin-bottom: 12px;
+}
+.echart      { width: 100%; height: 300px; }
+.echart-tall { width: 100%; height: 380px; }
+
+/* Stats table inside chapter */
+.data-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+.data-table th, .data-table td {
+  padding: 9px 14px; font-size: 0.8rem; text-align: right;
+  border-bottom: 1px solid #1e293b;
+}
+.data-table th {
+  background: #1e293b; color: #64748b;
+  font-weight: 600; font-size: 0.7rem;
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.data-table td:first-child, .data-table th:first-child { text-align: left; }
+.data-table tr:hover td { background: #1e293b; }
+.data-table td { color: #cbd5e1; }
+
+/* Insight boxes */
+.insight-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-top: 20px; }
+.insight-box {
+  background: #1e293b; border: 1px solid #334155;
+  border-radius: 8px; padding: 14px 16px;
+}
+.insight-box .ival { font-size: 1.5rem; font-weight: 700; color: #3b82f6; }
+.insight-box .ilbl { font-size: 0.72rem; color: #64748b; margin-top: 2px; }
+.insight-box .idelta { font-size: 0.75rem; margin-top: 4px; }
+.idelta.up { color: #10b981; }
+.idelta.down { color: #ef4444; }
+
+/* ═══════════════════════════════════════
+   RIGHT PANEL — Controls / Context
+═══════════════════════════════════════ */
+#right-panel {
+  background: #0a1628;
+  border-left: 1px solid #1e293b;
+  overflow-y: auto;
+  padding: 20px 16px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.rp-section {
+  background: #1e293b; border: 1px solid #334155;
+  border-radius: 10px; padding: 14px 16px;
+}
+.rp-title {
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #64748b; margin-bottom: 12px;
+}
+
+/* Student details card */
+.student-row { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid #334155; font-size:0.78rem; }
+.student-row:last-child { border-bottom:none; }
+.student-row .k { color:#64748b; flex-shrink:0; }
+.student-row .v { color:#e2e8f0; font-weight:600; text-align:right; }
+.rp-section.student { border-color:#3b82f6; }
+
+/* KPI chapter */
+.kpi-group-title { font-size:0.7rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#64748b; margin:26px 0 10px; }
+.kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.kpi-card { background:#1e293b; border:1px solid #334155; border-radius:10px; padding:14px 16px; border-top:3px solid var(--kc,#3b82f6); }
+.kpi-card .kv { font-size:1.55rem; font-weight:700; color:var(--kc,#3b82f6); line-height:1.1; }
+.kpi-card .kl { font-size:0.74rem; color:#cbd5e1; margin-top:6px; font-weight:600; }
+.kpi-card .kn { font-size:0.7rem; color:#64748b; margin-top:3px; }
+@media (max-width:1100px){ .kpi-grid{ grid-template-columns:repeat(2,1fr);} }
+/* Metric toggles */
+.toggle-row { display: flex; flex-direction: column; gap: 6px; }
+.toggle-btn {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 10px; border-radius: 6px; cursor: pointer;
+  border: 1px solid #334155; background: #0f172a;
+  color: #94a3b8; font-size: 0.78rem;
+  transition: all 0.15s;
+}
+.toggle-btn.on { border-color: #3b82f6; background: #1d4ed8; color: #fff; }
+.toggle-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #334155; flex-shrink: 0;
+}
+.toggle-btn.on .toggle-dot { background: #93c5fd; }
+
+/* Year range slider */
+.range-wrap { margin-top: 6px; }
+.range-wrap label { font-size: 0.75rem; color: #94a3b8; display: flex; justify-content: space-between; }
+input[type=range] {
+  width: 100%; margin-top: 6px; accent-color: #3b82f6;
+  cursor: pointer;
+}
+
+/* Continent filter pills */
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill {
+  padding: 4px 10px; border-radius: 20px;
+  font-size: 0.72rem; cursor: pointer;
+  border: 1px solid #334155; background: #0f172a; color: #94a3b8;
+  transition: all 0.15s;
+}
+.pill.on { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
+
+/* Story progress */
+.progress-bar-wrap { margin-top: 6px; }
+.progress-track {
+  height: 4px; background: #334155; border-radius: 2px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; background: #3b82f6; border-radius: 2px;
+  transition: width 0.3s;
+}
+.progress-label { font-size: 0.72rem; color: #64748b; margin-top: 4px; }
+
+/* Key findings list */
+.finding-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.finding-list li {
+  font-size: 0.78rem; color: #94a3b8; line-height: 1.5;
+  padding-left: 14px; position: relative;
+}
+.finding-list li::before {
+  content: ''; position: absolute; left: 0; top: 8px;
+  width: 5px; height: 5px; border-radius: 50%; background: #3b82f6;
+}
+
+/* data source box */
+.source-box {
+  font-size: 0.7rem; color: #475569; line-height: 1.6;
+  padding: 10px 12px; background: #0f172a;
+  border-radius: 6px; border: 1px solid #1e293b;
+}
+
+/* Nav prev/next buttons */
+.nav-btns { display: flex; gap: 8px; }
+.nav-btn {
+  flex: 1; padding: 8px; border-radius: 7px;
+  font-size: 0.78rem; font-weight: 600; cursor: pointer;
+  border: 1px solid #334155; background: #1e293b; color: #94a3b8;
+  transition: all 0.15s; text-align: center;
+}
+.nav-btn:hover { background: #334155; color: #f1f5f9; }
+.nav-btn.primary { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
+.nav-btn.primary:hover { background: #2563eb; }
+
+/* ── CORRELATION SECTION ── */
+.corr-summary-row {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-top: 20px;
+}
+.corr-sum-card {
+  background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px;
+}
+.corr-sum-card.strong { border-color: rgba(52,211,153,0.4); }
+.corr-sum-card.weak   { border-color: rgba(100,116,139,0.4); }
+.corr-pair { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.corr-arrow { color: #475569; font-size: 1rem; }
+.corr-r  { font-size: 1.3rem; font-weight: 800; color: #3b82f6; line-height: 1; }
+.corr-rs { font-size: 0.85rem; font-weight: 700; color: #a78bfa; margin-top: 2px; margin-bottom: 6px; }
+.corr-verdict { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+.strong-txt { color: #10b981; }
+.weak-txt   { color: #64748b; }
+.corr-note  { font-size: 0.74rem; color: #64748b; line-height: 1.55; }
+
+/* ── DATA DISTRIBUTION SECTION ── */
+.dist-summary-row {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-top: 20px;
+}
+.dist-sum-card {
+  background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px;
+}
+.dist-sum-name {
+  font-family: "Cascadia Code","Fira Code","Consolas",monospace;
+  font-size: 1rem; font-weight: 700; margin-bottom: 4px;
+}
+.dist-sum-shape {
+  font-size: 0.72rem; font-weight: 600; color: #64748b;
+  text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;
+}
+.dist-sum-stats {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+}
+.dist-sum-stats span {
+  font-size: 0.72rem; color: #64748b; background: #0f172a;
+  border: 1px solid #334155; border-radius: 4px; padding: 2px 8px;
+}
+.dist-sum-stats b { color: #cbd5e1; }
+.dist-sum-desc { font-size: 0.74rem; color: #64748b; line-height: 1.55; }
+
+.dist-section-label {
+  display: flex; align-items: baseline; gap: 12px; margin-top: 24px; margin-bottom: 2px;
+  padding-bottom: 8px; border-bottom: 1px solid #1e293b;
+}
+.dist-label-sub { font-size: 0.72rem; color: #475569; }
+
+.dist-insight {
+  margin-top: 10px; padding: 10px 14px;
+  background: #172033; border-left: 3px solid #3b82f6;
+  border-radius: 0 6px 6px 0; font-size: 0.78rem; color: #94a3b8; line-height: 1.6;
+}
+.di-tag {
+  display: inline-block; font-size: 0.65rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  background: #1d4ed8; color: #fff; border-radius: 4px; padding: 1px 7px; margin-right: 6px;
+}
+
+/* ── DATA CLEANING SECTION ── */
+.clean-verdict-row {
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-top: 20px;
+}
+.verdict-card {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: #1e293b; border: 1px solid #334155;
+  border-radius: 8px; padding: 12px 14px;
+}
+.verdict-card.issue { border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.06); }
+.verdict-icon {
+  font-size: 1.1rem; line-height: 1; flex-shrink: 0; margin-top: 2px;
+  color: #64748b;
+}
+.verdict-card.pass .verdict-icon { color: #10b981; }
+.verdict-card.issue .verdict-icon { color: #f59e0b; }
+.verdict-title { font-size: 0.82rem; font-weight: 600; color: #cbd5e1; }
+.verdict-sub   { font-size: 0.72rem; color: #64748b; margin-top: 2px; }
+
+/* audit table */
+.clean-checks-wrap {
+  margin-top: 20px;
+  background: #1e293b; border: 1px solid #334155; border-radius: 10px; overflow: hidden;
+}
+.clean-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.clean-table thead th {
+  padding: 9px 14px; background: #172033;
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em;
+  text-transform: uppercase; color: #64748b;
+  border-bottom: 1px solid #334155; text-align: left;
+}
+.clean-table tbody tr { border-bottom: 1px solid #172033; }
+.clean-table tbody tr:hover td { background: #243348; }
+.clean-table tbody td { padding: 9px 14px; color: #cbd5e1; vertical-align: middle; }
+.val-ok    { color: #64748b !important; font-size: 0.78rem; }
+.val-issue { color: #f59e0b !important; font-size: 0.78rem; }
+.val-num   { font-family: monospace; text-align: center; color: #94a3b8 !important; }
+.status-badge {
+  display: inline-block; font-size: 0.65rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  border-radius: 4px; padding: 2px 8px; border: 1px solid;
+}
+.status-badge.pass  { background: rgba(16,185,129,0.12); color: #10b981; border-color: rgba(16,185,129,0.3); }
+.status-badge.issue { background: rgba(245,158,11,0.12); color: #f59e0b; border-color: rgba(245,158,11,0.3); }
+
+/* issue detail block */
+.issue-detail-wrap {
+  margin-top: 20px;
+  background: #1a2540; border: 1px solid rgba(245,158,11,0.3);
+  border-radius: 10px; padding: 20px;
+}
+.issue-detail-title {
+  font-size: 0.95rem; font-weight: 700; color: #f1f5f9;
+  margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+}
+.issue-flame { color: #f59e0b; font-size: 1rem; }
+.issue-detail-desc {
+  font-size: 0.82rem; color: #94a3b8; line-height: 1.65; margin-bottom: 18px;
+}
+.issue-detail-desc code {
+  font-family: monospace; background: #172033;
+  border: 1px solid #334155; border-radius: 3px;
+  padding: 1px 5px; color: #ef4444; font-size: 0.8rem;
+}
+
+/* before / after grid */
+.ba-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px;
+}
+.ba-box {
+  border-radius: 8px; overflow: hidden;
+  border: 1px solid #334155;
+}
+.ba-box.before { border-color: rgba(239,68,68,0.3); }
+.ba-box.after  { border-color: rgba(16,185,129,0.3); }
+.ba-label {
+  padding: 7px 14px; font-size: 0.65rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.ba-box.before .ba-label { background: rgba(239,68,68,0.12); color: #ef4444; }
+.ba-box.after  .ba-label { background: rgba(16,185,129,0.12); color: #10b981; }
+.ba-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.ba-table th {
+  padding: 7px 12px; background: #172033;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em;
+  border-bottom: 1px solid #334155; text-align: left;
+}
+.ba-table td {
+  padding: 7px 12px; border-bottom: 1px solid #172033;
+  font-family: monospace;
+}
+.ba-table tr:last-child td { border-bottom: none; }
+
+/* affected pills */
+.affected-wrap { margin-bottom: 18px; }
+.affected-title {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: #64748b; margin-bottom: 10px;
+}
+.affected-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.aff-pill {
+  font-size: 0.7rem; padding: 3px 9px;
+  border-radius: 20px; border: 1px solid;
+}
+.aff-pill.americas { background: rgba(16,185,129,0.1);  color: #10b981; border-color: rgba(16,185,129,0.3); }
+.aff-pill.asia     { background: rgba(245,158,11,0.1);  color: #f59e0b; border-color: rgba(245,158,11,0.3); }
+.aff-pill.oceania  { background: rgba(6,182,212,0.1);   color: #22d3ee; border-color: rgba(6,182,212,0.3); }
+.aff-pill.africa   { background: rgba(59,130,246,0.1);  color: #3b82f6; border-color: rgba(59,130,246,0.3); }
+.aff-pill.europe   { background: rgba(167,139,250,0.1); color: #a78bfa; border-color: rgba(167,139,250,0.3); }
+.aff-pill.fsu      { background: rgba(239,68,68,0.1);   color: #ef4444; border-color: rgba(239,68,68,0.3); }
+
+/* outcome row */
+.outcome-row {
+  display: flex; align-items: center; justify-content: center;
+  gap: 16px; padding-top: 16px; border-top: 1px solid #334155;
+}
+.outcome-item { text-align: center; }
+.outcome-num { font-size: 1.6rem; font-weight: 800; line-height: 1; }
+.outcome-lbl { font-size: 0.68rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+.outcome-arrow { font-size: 1.4rem; color: #334155; }
+
+/* ── ABOUT DATA — column type colour system ── */
+/* Identifier (country) — amber */
+.th-id, .col-name.id-txt { color: #f59e0b; }
+.type-badge.id, .type-pill.id { background: rgba(245,158,11,0.15); color: #f59e0b; border-color: rgba(245,158,11,0.35); }
+
+/* Categorical (continent) — violet */
+.th-cat, .col-name.cat-txt { color: #a78bfa; }
+.type-badge.cat, .type-pill.cat { background: rgba(167,139,250,0.15); color: #a78bfa; border-color: rgba(167,139,250,0.35); }
+
+/* Integer (year, pop) — cyan */
+.th-int, .col-name.int-txt { color: #22d3ee; }
+.type-badge.int, .type-pill.int { background: rgba(34,211,238,0.12); color: #22d3ee; border-color: rgba(34,211,238,0.3); }
+
+/* Numerical continuous (lifeExp, gdpPercap) — emerald */
+.th-num, .col-name.num-txt { color: #34d399; }
+.type-badge.num, .type-pill.num { background: rgba(52,211,153,0.12); color: #34d399; border-color: rgba(52,211,153,0.3); }
+
+/* Type badge base */
+.type-badge {
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; border: 1px solid;
+  border-radius: 4px; padding: 2px 7px;
+}
+
+/* Type pill (legend) */
+.type-pill {
+  font-size: 0.72rem; border: 1px solid;
+  border-radius: 20px; padding: 3px 10px;
+}
+
+/* ── Column legend ── */
+.col-legend {
+  margin-top: 20px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.col-legend-title {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #475569;
+  white-space: nowrap;
+}
+.col-legend-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── Column description cards ── */
+.col-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+.col-card {
+  background: #1e293b; border: 1px solid #334155;
+  border-radius: 8px; padding: 12px 14px;
+}
+.col-card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 7px; gap: 6px;
+}
+.col-name {
+  font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
+  font-size: 0.85rem; font-weight: 700;
+}
+.col-desc {
+  font-size: 0.75rem; color: #64748b; line-height: 1.55;
+}
+
+/* ── Data preview table ── */
+.preview-wrap {
+  margin-top: 20px;
+  background: #1e293b; border: 1px solid #334155;
+  border-radius: 10px; overflow: hidden;
+}
+.preview-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px; border-bottom: 1px solid #334155;
+  background: #172033;
+}
+.preview-title {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #64748b;
+}
+.preview-sub {
+  font-size: 0.7rem; color: #334155;
+}
+.preview-scroll-wrap {
+  overflow-x: auto;
+}
+.preview-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.preview-table thead th {
+  position: sticky; top: 0; z-index: 2;
+  padding: 9px 14px;
+  background: #172033;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em;
+  text-transform: lowercase;
+  border-bottom: 1px solid #334155;
+  white-space: nowrap;
+}
+/* fixed 7-row body — each row ~36px, 7 rows = 252px */
+.preview-table tbody {
+  display: block;
+  max-height: 252px;
+  overflow-y: auto;
+}
+.preview-table thead tr,
+.preview-table tbody tr {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+}
+.preview-table tbody tr {
+  border-bottom: 1px solid #172033;
+  transition: background 0.1s;
+}
+.preview-table tbody tr:hover { background: #243348; }
+.preview-table tbody td {
+  padding: 8px 14px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* column widths */
+.preview-table th:nth-child(1), .preview-table td:nth-child(1) { width: 22%; }
+.preview-table th:nth-child(2), .preview-table td:nth-child(2) { width: 16%; }
+.preview-table th:nth-child(3), .preview-table td:nth-child(3) { width: 10%; text-align: right; }
+.preview-table th:nth-child(4), .preview-table td:nth-child(4) { width: 14%; text-align: right; }
+.preview-table th:nth-child(5), .preview-table td:nth-child(5) { width: 18%; text-align: right; }
+.preview-table th:nth-child(6), .preview-table td:nth-child(6) { width: 20%; text-align: right; }
+/* scrollbar styling */
+.preview-table tbody::-webkit-scrollbar { width: 5px; }
+.preview-table tbody::-webkit-scrollbar-track { background: #172033; }
+.preview-table tbody::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+/* footer */
+#footer {
+  flex-shrink: 0; height: 28px;
+  background: #0a1628; border-top: 1px solid #1e293b;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: #334155;
+}
+</style>
+</head>
+<body>
+
+<!-- ══ TOP BAR ══════════════════════════════════════════════════ -->
+<div id="topbar">
+  <div class="logo">Gapminder <span>Data Story</span></div>
+  <div class="sub">168 countries &nbsp;·&nbsp; 1950–2007 &nbsp;·&nbsp; Analysed with Python / pandas</div>
+  <div class="badge" id="chapter-badge">Chapter 1 / 5</div>
+</div>
+
+<!-- ══ 3-PANEL SHELL ════════════════════════════════════════════ -->
+<div id="shell">
+
+  <!-- ════ LEFT PANEL ════ -->
+  <div id="left-panel">
+    <div class="nav-section-label">Story Chapters</div>
+
+    <div class="nav-item active" data-chapter="ch0" onclick="goTo(0)">
+      <div class="nav-icon">01</div>
+      <span>About Data</span>
+    </div>
+    <div class="nav-item" data-chapter="ch_clean" onclick="goTo(1)">
+      <div class="nav-icon">02</div>
+      <span>Data Cleaning</span>
+    </div>
+    <div class="nav-item" data-chapter="ch_dist" onclick="goTo(2)">
+      <div class="nav-icon">03</div>
+      <span>Distributions</span>
+    </div>
+    <div class="nav-item" data-chapter="ch_corr" onclick="goTo(3)">
+      <div class="nav-icon">04</div>
+      <span>Correlation</span>
+    </div>
+    <div class="nav-item" data-chapter="ch1" onclick="goTo(4)">
+      <div class="nav-icon">05</div>
+      <span>Life Expectancy</span>
+    </div>
+    <div class="nav-item" data-chapter="ch2" onclick="goTo(5)">
+      <div class="nav-icon">06</div>
+      <span>Wealth & GDP</span>
+    </div>
+    <div class="nav-item" data-chapter="ch3" onclick="goTo(6)">
+      <div class="nav-icon">07</div>
+      <span>Population</span>
+    </div>
+    <div class="nav-item" data-chapter="ch4" onclick="goTo(7)">
+      <div class="nav-icon">08</div>
+      <span>Health vs Wealth</span>
+    </div>
+    <div class="nav-item" data-chapter="ch_kpi" onclick="goTo(8)">
+      <div class="nav-icon">09</div>
+      <span>Key Performance Indicators</span>
+    </div>
+
+    <div class="nav-divider"></div>
+    <div class="nav-section-label">Dataset KPIs</div>
+
+    <div class="kpi-strip">
+      <div class="kpi-item"><div class="kpi-val">3,168</div><div class="kpi-lbl">Clean Records</div></div>
+      <div class="kpi-item"><div class="kpi-val">168</div><div class="kpi-lbl">Countries</div></div>
+      <div class="kpi-item"><div class="kpi-val">6</div><div class="kpi-lbl">Continents</div></div>
+      <div class="kpi-item"><div class="kpi-val">57 yrs</div><div class="kpi-lbl">Time Span</div></div>
+    </div>
+  </div>
+
+  <!-- ════ CENTER PANEL ════ -->
+  <div id="center-panel">
+
+    <!-- ── Chapter 0: About Data ── -->
+    <div class="chapter active" id="ch0">
+
+      <!-- Title block -->
+      <div class="chapter-header">
+        <div class="chapter-tag">Chapter 1 · About the Data</div>
+        <div class="chapter-title">Gapminder World Dataset</div>
+        <div class="chapter-desc">
+          A longitudinal dataset compiled by the <strong style="color:#cbd5e1;">Gapminder Foundation</strong>, tracking
+          the development of <strong style="color:#cbd5e1;">168 countries</strong> across
+          <strong style="color:#cbd5e1;">6 continents</strong> over <strong style="color:#cbd5e1;">57 years</strong> (1950–2007).
+          It captures three core dimensions of human progress — how long people live, how many there are, and how
+          wealthy their economies have become. Data is recorded at 5-year intervals for most countries, with
+          some nations having annual observations. All monetary values are in constant 2000 USD (PPP-adjusted).
+        </div>
+      </div>
+
+      <!-- KPI cards row -->
+      <div class="insight-row">
+        <div class="insight-box"><div class="ival">3,168</div><div class="ilbl">Clean Rows</div><div class="idelta up">from 3,313 raw</div></div>
+        <div class="insight-box"><div class="ival">168</div><div class="ilbl">Countries</div><div class="idelta up">6 columns each</div></div>
+        <div class="insight-box"><div class="ival">1950–2007</div><div class="ilbl">Time Span</div><div class="idelta up">57 years</div></div>
+      </div>
+
+      <!-- Column legend + colour key -->
+      <div class="col-legend">
+        <div class="col-legend-title">Column Types</div>
+        <div class="col-legend-pills">
+          <span class="type-pill cat">&#9632; Categorical</span>
+          <span class="type-pill id">&#9632; Identifier / Unique</span>
+          <span class="type-pill num">&#9632; Numerical (continuous)</span>
+          <span class="type-pill int">&#9632; Numerical (integer)</span>
+        </div>
+      </div>
+
+      <!-- Column description cards -->
+      <div class="col-cards">
+
+        <div class="col-card">
+          <div class="col-card-header">
+            <span class="col-name id-txt">country</span>
+            <span class="type-badge id">Identifier</span>
+          </div>
+          <div class="col-desc">The name of the country. Each country appears multiple times — once per year of observation. 168 unique countries in the dataset.</div>
+        </div>
+
+        <div class="col-card">
+          <div class="col-card-header">
+            <span class="col-name cat-txt">continent</span>
+            <span class="type-badge cat">Categorical</span>
+          </div>
+          <div class="col-desc">The continent the country belongs to: Africa, Americas, Asia, Europe, FSU (Former Soviet Union), or Oceania. 6 unique values.</div>
+        </div>
+
+        <div class="col-card">
+          <div class="col-card-header">
+            <span class="col-name int-txt">year</span>
+            <span class="type-badge int">Integer</span>
+          </div>
+          <div class="col-desc">The year of the observation. Ranges from 1950 to 2007. Most countries follow 5-year intervals (1952, 1957, …); some have annual data.</div>
+        </div>
+
+        <div class="col-card">
+          <div class="col-card-header">
+            <span class="col-name num-txt">lifeExp</span>
+            <span class="type-badge num">Continuous</span>
+          </div>
+          <div class="col-desc">Life expectancy at birth, in years. Ranges from 23.6 (Cambodia 1977) to 82.6 (Japan 2007). Key indicator of population health.</div>
+        </div>
+
+        <div class="col-card">
+          <div class="col-card-header">
+            <span class="col-name int-txt">pop</span>
+            <span class="type-badge int">Integer</span>
+          </div>
+          <div class="col-desc">Total population of the country in that year. Ranges from 59,412 (Aruba) to 1.32 billion (China 2007). Highly right-skewed distribution.</div>
+        </div>
+
+        <div class="col-card">
+          <div class="col-card-header">
+            <span class="col-name num-txt">gdpPercap</span>
+            <span class="type-badge num">Continuous</span>
+          </div>
+          <div class="col-desc">GDP per capita in constant 2000 USD, adjusted for purchasing power parity (PPP). Ranges from $241 (Congo D.R.) to $82,011 (Qatar 2007).</div>
+        </div>
+
+      </div>
+
+      <!-- Data preview table -->
+      <div class="preview-wrap">
+        <div class="preview-header">
+          <span class="preview-title">Data Preview</span>
+          <span class="preview-sub">First 50 rows &nbsp;·&nbsp; 7 visible, scroll for more &nbsp;·&nbsp; 3,168 total records</span>
+        </div>
+        <div class="preview-scroll-wrap">
+          <!-- Fixed 7-row header area is enforced by max-height on .preview-body -->
+          <table class="preview-table" id="previewTable">
+            <thead>
+              <tr>
+                <th class="th-id">country</th>
+                <th class="th-cat">continent</th>
+                <th class="th-int">year</th>
+                <th class="th-num">lifeExp</th>
+                <th class="th-int">pop</th>
+                <th class="th-num">gdpPercap</th>
+              </tr>
+            </thead>
+            <tbody id="previewBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── Chapter 1: Data Cleaning ── -->
+    <div class="chapter" id="ch_clean">
+
+      <div class="chapter-header">
+        <div class="chapter-tag">Chapter 2 · Data Cleaning</div>
+        <div class="chapter-title">What Needed Fixing?</div>
+        <div class="chapter-desc">
+          Before analysis, the raw dataset was profiled for quality issues — missing values, duplicates,
+          invalid ranges, and formatting problems. One real issue was found and resolved.
+          All other quality checks passed cleanly.
+        </div>
+      </div>
+
+      <!-- Summary verdict row -->
+      <div class="clean-verdict-row">
+        <div class="verdict-card pass">
+          <div class="verdict-icon">&#10003;</div>
+          <div class="verdict-body">
+            <div class="verdict-title">No duplicates</div>
+            <div class="verdict-sub">0 exact duplicate rows found</div>
+          </div>
+        </div>
+        <div class="verdict-card pass">
+          <div class="verdict-icon">&#10003;</div>
+          <div class="verdict-body">
+            <div class="verdict-title">No impossible values</div>
+            <div class="verdict-sub">lifeExp, pop, gdpPercap all in valid range</div>
+          </div>
+        </div>
+        <div class="verdict-card pass">
+          <div class="verdict-icon">&#10003;</div>
+          <div class="verdict-body">
+            <div class="verdict-title">No whitespace / type errors</div>
+            <div class="verdict-sub">String columns clean; numerics correct dtype</div>
+          </div>
+        </div>
+        <div class="verdict-card issue">
+          <div class="verdict-icon">&#9888;</div>
+          <div class="verdict-body">
+            <div class="verdict-title">301 missing continent labels</div>
+            <div class="verdict-sub">26 countries had NaN continent — imputed from lookup</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full check table -->
+      <div class="clean-checks-wrap">
+        <div class="preview-header" style="border-radius:10px 10px 0 0;">
+          <span class="preview-title">Full Data Quality Audit</span>
+          <span class="preview-sub">7 checks · Raw dataset (3,313 rows × 6 cols)</span>
+        </div>
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>Check</th>
+              <th>Column(s)</th>
+              <th>Result</th>
+              <th>Count</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Missing values</td>
+              <td><span class="col-name cat-txt" style="font-size:0.78rem;">continent</span></td>
+              <td class="val-issue">301 NaN rows — 26 countries had no continent label</td>
+              <td class="val-num">301</td>
+              <td><span class="status-badge issue">Fixed</span></td>
+            </tr>
+            <tr>
+              <td>Missing values</td>
+              <td><span style="color:#94a3b8;font-size:0.78rem;">country, year, lifeExp, pop, gdpPercap</span></td>
+              <td class="val-ok">Zero missing values in all 5 remaining columns</td>
+              <td class="val-num">0</td>
+              <td><span class="status-badge pass">Pass</span></td>
+            </tr>
+            <tr>
+              <td>Duplicate rows</td>
+              <td><span style="color:#94a3b8;font-size:0.78rem;">All columns</span></td>
+              <td class="val-ok">No exact duplicate records found</td>
+              <td class="val-num">0</td>
+              <td><span class="status-badge pass">Pass</span></td>
+            </tr>
+            <tr>
+              <td>Invalid life expectancy</td>
+              <td><span class="col-name num-txt" style="font-size:0.78rem;">lifeExp</span></td>
+              <td class="val-ok">All values between 23.6 and 82.6 — biologically valid</td>
+              <td class="val-num">0</td>
+              <td><span class="status-badge pass">Pass</span></td>
+            </tr>
+            <tr>
+              <td>Negative / zero population</td>
+              <td><span class="col-name int-txt" style="font-size:0.78rem;">pop</span></td>
+              <td class="val-ok">Minimum population 59,412 (Aruba) — all positive</td>
+              <td class="val-num">0</td>
+              <td><span class="status-badge pass">Pass</span></td>
+            </tr>
+            <tr>
+              <td>Negative GDP</td>
+              <td><span class="col-name num-txt" style="font-size:0.78rem;">gdpPercap</span></td>
+              <td class="val-ok">Minimum $241 (Congo D.R.) — all positive</td>
+              <td class="val-num">0</td>
+              <td><span class="status-badge pass">Pass</span></td>
+            </tr>
+            <tr>
+              <td>Whitespace in strings</td>
+              <td><span class="col-name id-txt" style="font-size:0.78rem;">country, continent</span></td>
+              <td class="val-ok">No leading / trailing whitespace detected</td>
+              <td class="val-num">0</td>
+              <td><span class="status-badge pass">Pass</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- The one real issue: Before & After -->
+      <div class="issue-detail-wrap">
+        <div class="issue-detail-title">
+          <span class="issue-flame">&#9888;</span>
+          Issue Found &amp; Fixed — Missing <span class="col-name cat-txt" style="font-size:0.9rem;">continent</span> Labels
+        </div>
+        <div class="issue-detail-desc">
+          26 countries had <code>NaN</code> in the <code>continent</code> column — 301 rows total.
+          These were not data corruption but simply missing source labels.
+          Each country was looked up by name and assigned the correct continent.
+          <strong style="color:#cbd5e1;">All 3,313 rows were retained — no rows were dropped.</strong>
+        </div>
+
+        <!-- Before / After side by side -->
+        <div class="ba-grid">
+          <div class="ba-box before">
+            <div class="ba-label">BEFORE — Raw (sample)</div>
+            <table class="ba-table">
+              <thead><tr><th class="th-id">country</th><th class="th-cat">continent</th><th class="th-int">year</th><th class="th-num">lifeExp</th></tr></thead>
+              <tbody>
+                <tr><td style="color:#f59e0b;">Australia</td>     <td style="color:#ef4444;">NaN</td><td style="color:#22d3ee;">1952</td><td style="color:#34d399;">69.12</td></tr>
+                <tr><td style="color:#f59e0b;">Canada</td>        <td style="color:#ef4444;">NaN</td><td style="color:#22d3ee;">1950</td><td style="color:#34d399;">68.28</td></tr>
+                <tr><td style="color:#f59e0b;">Armenia</td>       <td style="color:#ef4444;">NaN</td><td style="color:#22d3ee;">1992</td><td style="color:#34d399;">68.66</td></tr>
+                <tr><td style="color:#f59e0b;">Haiti</td>         <td style="color:#ef4444;">NaN</td><td style="color:#22d3ee;">1952</td><td style="color:#34d399;">37.58</td></tr>
+                <tr><td style="color:#f59e0b;">Papua New Guinea</td><td style="color:#ef4444;">NaN</td><td style="color:#22d3ee;">1952</td><td style="color:#34d399;">44.29</td></tr>
+                <tr><td style="color:#f59e0b;">Uzbekistan</td>    <td style="color:#ef4444;">NaN</td><td style="color:#22d3ee;">1992</td><td style="color:#34d399;">63.0</td></tr>
+                <tr><td style="color:#f59e0b;">Samoa</td>         <td style="color:#ef4444;">NaN</td><td style="color:#22d3ee;">1952</td><td style="color:#34d399;">46.47</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="ba-box after">
+            <div class="ba-label">AFTER — Cleaned (same rows)</div>
+            <table class="ba-table">
+              <thead><tr><th class="th-id">country</th><th class="th-cat">continent</th><th class="th-int">year</th><th class="th-num">lifeExp</th></tr></thead>
+              <tbody>
+                <tr><td style="color:#f59e0b;">Australia</td>     <td style="color:#a78bfa;">Oceania</td> <td style="color:#22d3ee;">1952</td><td style="color:#34d399;">69.12</td></tr>
+                <tr><td style="color:#f59e0b;">Canada</td>        <td style="color:#a78bfa;">Americas</td><td style="color:#22d3ee;">1950</td><td style="color:#34d399;">68.28</td></tr>
+                <tr><td style="color:#f59e0b;">Armenia</td>       <td style="color:#a78bfa;">Asia</td>    <td style="color:#22d3ee;">1992</td><td style="color:#34d399;">68.66</td></tr>
+                <tr><td style="color:#f59e0b;">Haiti</td>         <td style="color:#a78bfa;">Americas</td><td style="color:#22d3ee;">1952</td><td style="color:#34d399;">37.58</td></tr>
+                <tr><td style="color:#f59e0b;">Papua New Guinea</td><td style="color:#a78bfa;">Oceania</td><td style="color:#22d3ee;">1952</td><td style="color:#34d399;">44.29</td></tr>
+                <tr><td style="color:#f59e0b;">Uzbekistan</td>    <td style="color:#a78bfa;">Asia</td>    <td style="color:#22d3ee;">1992</td><td style="color:#34d399;">63.0</td></tr>
+                <tr><td style="color:#f59e0b;">Samoa</td>         <td style="color:#a78bfa;">Oceania</td> <td style="color:#22d3ee;">1952</td><td style="color:#34d399;">46.47</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Affected countries list -->
+        <div class="affected-wrap">
+          <div class="affected-title">All 26 Affected Countries &amp; Their Assigned Continents</div>
+          <div class="affected-pills">
+            <span class="aff-pill oceania">Australia → Oceania</span>
+            <span class="aff-pill americas">Canada → Americas</span>
+            <span class="aff-pill asia">Armenia → Asia</span>
+            <span class="aff-pill americas">Aruba → Americas</span>
+            <span class="aff-pill americas">Bahamas → Americas</span>
+            <span class="aff-pill americas">Barbados → Americas</span>
+            <span class="aff-pill americas">Belize → Americas</span>
+            <span class="aff-pill americas">French Guiana → Americas</span>
+            <span class="aff-pill oceania">French Polynesia → Oceania</span>
+            <span class="aff-pill asia">Georgia → Asia</span>
+            <span class="aff-pill americas">Grenada → Americas</span>
+            <span class="aff-pill americas">Guadeloupe → Americas</span>
+            <span class="aff-pill americas">Haiti → Americas</span>
+            <span class="aff-pill asia">Hong Kong, China → Asia</span>
+            <span class="aff-pill americas">Jamaica → Americas</span>
+            <span class="aff-pill asia">Maldives → Asia</span>
+            <span class="aff-pill americas">Martinique → Americas</span>
+            <span class="aff-pill oceania">Micronesia → Oceania</span>
+            <span class="aff-pill americas">Netherlands Antilles → Americas</span>
+            <span class="aff-pill oceania">New Caledonia → Oceania</span>
+            <span class="aff-pill oceania">Papua New Guinea → Oceania</span>
+            <span class="aff-pill africa">Reunion → Africa</span>
+            <span class="aff-pill oceania">Samoa → Oceania</span>
+            <span class="aff-pill africa">Sao Tome &amp; Principe → Africa</span>
+            <span class="aff-pill oceania">Tonga → Oceania</span>
+            <span class="aff-pill oceania">Vanuatu → Oceania</span>
+            <span class="aff-pill asia">Uzbekistan → Asia</span>
+            <span class="aff-pill americas">Trinidad and Tobago → Americas</span>
+          </div>
+        </div>
+
+        <!-- Final outcome row -->
+        <div class="outcome-row">
+          <div class="outcome-item">
+            <div class="outcome-num" style="color:#ef4444;">3,313</div>
+            <div class="outcome-lbl">Raw rows</div>
+          </div>
+          <div class="outcome-arrow">&#8594;</div>
+          <div class="outcome-item">
+            <div class="outcome-num" style="color:#f59e0b;">301</div>
+            <div class="outcome-lbl">Rows fixed</div>
+          </div>
+          <div class="outcome-arrow">&#8594;</div>
+          <div class="outcome-item">
+            <div class="outcome-num" style="color:#ef4444;">0</div>
+            <div class="outcome-lbl">Rows dropped</div>
+          </div>
+          <div class="outcome-arrow">&#8594;</div>
+          <div class="outcome-item">
+            <div class="outcome-num" style="color:#10b981;">3,313</div>
+            <div class="outcome-lbl">Clean rows</div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ── Chapter 3: Data Distribution ── -->
+    <div class="chapter" id="ch_dist">
+
+      <div class="chapter-header">
+        <div class="chapter-tag">Chapter 3 · Data Distribution</div>
+        <div class="chapter-title">How Is the Data Spread?</div>
+        <div class="chapter-desc">
+          Understanding the shape of each column before analysis is essential.
+          Histograms show frequency distribution; box plots reveal the spread, median, quartiles and outliers.
+          Population is examined on a <strong style="color:#cbd5e1;">log₁₀ scale</strong> due to extreme right skew.
+        </div>
+      </div>
+
+      <!-- Distribution summary cards (one per numeric column) -->
+      <div class="dist-summary-row">
+
+        <div class="dist-sum-card">
+          <div class="dist-sum-name num-txt">lifeExp</div>
+          <div class="dist-sum-shape">Left-skewed</div>
+          <div class="dist-sum-stats">
+            <span>Mean <b>65.2</b></span>
+            <span>Median <b>69.6</b></span>
+            <span>Skew <b>−0.98</b></span>
+            <span>Outliers <b>37</b></span>
+          </div>
+          <div class="dist-sum-desc">Most records cluster at 60–80 yrs (modern era), with a long left tail from early-year / African observations.</div>
+        </div>
+
+        <div class="dist-sum-card">
+          <div class="dist-sum-name int-txt">pop</div>
+          <div class="dist-sum-shape">Extreme right skew (log-normal)</div>
+          <div class="dist-sum-stats">
+            <span>Median <b>7.6M</b></span>
+            <span>Max <b>1.32B</b></span>
+            <span>Skew <b>+8.3</b></span>
+            <span>Outliers <b>100+</b></span>
+          </div>
+          <div class="dist-sum-desc">Massively right-skewed — China and India dominate the upper tail. Log scale reveals an approximately normal shape underneath.</div>
+        </div>
+
+        <div class="dist-sum-card">
+          <div class="dist-sum-name num-txt">gdpPercap</div>
+          <div class="dist-sum-shape">Strong right skew (log-normal)</div>
+          <div class="dist-sum-stats">
+            <span>Mean <b>$11,462</b></span>
+            <span>Median <b>$8,171</b></span>
+            <span>Skew <b>+3.9</b></span>
+            <span>Outliers <b>9</b></span>
+          </div>
+          <div class="dist-sum-desc">Strongly right-skewed by oil-rich nations. The majority of countries sit below $20k; a few push above $80k.</div>
+        </div>
+
+      </div>
+
+      <!-- ── lifeExp: histogram + box ── -->
+      <div class="dist-section-label">
+        <span class="col-name num-txt">lifeExp</span>
+        <span class="dist-label-sub">Life Expectancy at birth (years) · n = 3,313</span>
+      </div>
+      <div class="chart-row cols-2">
+        <div class="chart-card">
+          <div class="chart-card-title">Histogram — 20 bins</div>
+          <div id="d_life_hist" class="echart"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">Box Plot — with outliers</div>
+          <div id="d_life_box" class="echart"></div>
+        </div>
+      </div>
+      <div class="dist-insight">
+        <span class="di-tag">Shape</span> Bimodal-ish with a heavy left tail — the right cluster (60–82 yrs) represents modern data; the left cluster (30–50 yrs) represents early years and Africa. Negative skew (−0.98). Mean (65.2) &lt; Median (69.6) confirms left skew. 37 low-side outliers, all from early-era or conflict-affected countries.
+      </div>
+
+      <!-- ── pop: histogram + box ── -->
+      <div class="dist-section-label" style="margin-top:28px;">
+        <span class="col-name int-txt">pop</span>
+        <span class="dist-label-sub">Population · histogram on log₁₀ scale · n = 3,313</span>
+      </div>
+      <div class="chart-row cols-2">
+        <div class="chart-card">
+          <div class="chart-card-title">Histogram — log₁₀(pop), 20 bins</div>
+          <div id="d_pop_hist" class="echart"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">Box Plot — raw scale (log axis)</div>
+          <div id="d_pop_box" class="echart"></div>
+        </div>
+      </div>
+      <div class="dist-insight">
+        <span class="di-tag">Shape</span> On a raw scale, population is massively right-skewed (skew = +8.3) — China and India dwarf all others. On log₁₀ scale, it approximates a normal distribution centred around 10⁶·⁸ (~6 million). The box plot whiskers on log scale reveal a symmetric core with heavy outliers at the top (China 1.32B, India 1.1B).
+      </div>
+
+      <!-- ── gdpPercap: histogram + box ── -->
+      <div class="dist-section-label" style="margin-top:28px;">
+        <span class="col-name num-txt">gdpPercap</span>
+        <span class="dist-label-sub">GDP per Capita (USD, PPP) · n = 3,313</span>
+      </div>
+      <div class="chart-row cols-2">
+        <div class="chart-card">
+          <div class="chart-card-title">Histogram — 20 bins</div>
+          <div id="d_gdp_hist" class="echart"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">Box Plot — with outliers</div>
+          <div id="d_gdp_box" class="echart"></div>
+        </div>
+      </div>
+      <div class="dist-insight">
+        <span class="di-tag">Shape</span> Strong right skew (skew = +3.9) driven by oil-rich nations (Qatar $82k, Macao $55k, Norway $49k). The IQR sits between $2,570–$17,450, meaning 50% of all observations fall in that range. Mean ($11,462) is significantly above Median ($8,171) — classic right-skew signature. Only 9 outliers above the upper fence.
+      </div>
+
+      <!-- ── Categorical: continent ── -->
+      <div class="dist-section-label" style="margin-top:28px;">
+        <span class="col-name cat-txt">continent</span>
+        <span class="dist-label-sub">Categorical — 6 unique values · record counts</span>
+      </div>
+      <div class="chart-row cols-2">
+        <div class="chart-card">
+          <div class="chart-card-title">Record Count by Continent</div>
+          <div id="d_cont_bar" class="echart"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">Year Coverage — Observations per Year</div>
+          <div id="d_year_bar" class="echart"></div>
+        </div>
+      </div>
+      <div class="dist-insight">
+        <span class="di-tag">Balance</span> Europe has the most records (1,302) due to annual data for many European countries. Africa (637) and Asia (595) follow. FSU (122) and Oceania (187) are smaller. The year column shows two patterns: dense annual coverage (1950–1990s, Europe-heavy) and sparser 5-year snapshots for the rest.
+      </div>
+
+    </div>
+
+    <!-- ── Chapter 4: Correlation ── -->
+    <div class="chapter" id="ch_corr">
+
+      <div class="chapter-header">
+        <div class="chapter-tag">Chapter 4 · Correlation</div>
+        <div class="chapter-title">How Do the Variables Relate?</div>
+        <div class="chapter-desc">
+          Correlation measures the strength and direction of relationships between numeric columns.
+          Pearson measures linear correlation; Spearman measures monotonic (rank-based) correlation — better for skewed data.
+          A key story here: <strong style="color:#cbd5e1;">GDP and life expectancy are strongly correlated, but population is not.</strong>
+        </div>
+      </div>
+
+      <!-- Correlation insight summary cards -->
+      <div class="corr-summary-row">
+        <div class="corr-sum-card strong">
+          <div class="corr-pair"><span class="col-name num-txt">gdpPercap</span> <span class="corr-arrow">↔</span> <span class="col-name num-txt">lifeExp</span></div>
+          <div class="corr-r">r = 0.63</div>
+          <div class="corr-rs">ρ = 0.88</div>
+          <div class="corr-verdict strong-txt">Strong positive</div>
+          <div class="corr-note">Log-linear relationship. Spearman (0.88) much higher than Pearson (0.63) — confirms non-linear, monotonic pattern. Richer countries tend to live longer.</div>
+        </div>
+        <div class="corr-sum-card weak">
+          <div class="corr-pair"><span class="col-name int-txt">pop</span> <span class="corr-arrow">↔</span> <span class="col-name num-txt">lifeExp</span></div>
+          <div class="corr-r">r = −0.006</div>
+          <div class="corr-rs">ρ = 0.13</div>
+          <div class="corr-verdict weak-txt">No correlation</div>
+          <div class="corr-note">Near-zero Pearson. Population size has essentially no linear relationship with life expectancy — big countries are not healthier or sicker than small ones.</div>
+        </div>
+        <div class="corr-sum-card weak">
+          <div class="corr-pair"><span class="col-name int-txt">pop</span> <span class="corr-arrow">↔</span> <span class="col-name num-txt">gdpPercap</span></div>
+          <div class="corr-r">r = −0.046</div>
+          <div class="corr-rs">ρ = 0.052</div>
+          <div class="corr-verdict weak-txt">No correlation</div>
+          <div class="corr-note">Population size does not predict wealth. The two most populous countries (China, India) have modest GDP, while the richest (Qatar, Norway) are small nations.</div>
+        </div>
+      </div>
+
+      <!-- Correlation matrix heatmap + method comparison -->
+      <div class="chart-row cols-2">
+        <div class="chart-card">
+          <div class="chart-card-title">Pearson Correlation Matrix — linear r</div>
+          <div id="corr_pearson" class="echart"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">Spearman Correlation Matrix — rank-based ρ</div>
+          <div id="corr_spearman" class="echart"></div>
+        </div>
+      </div>
+      <div class="dist-insight">
+        <span class="di-tag">Insight</span>
+        Pearson vs Spearman diverge most on <code style="background:#172033;border:1px solid #334155;border-radius:3px;padding:1px 5px;color:#34d399;font-size:0.78rem;">gdpPercap ↔ lifeExp</code> (0.63 vs 0.88). The large gap means the relationship is <strong style="color:#cbd5e1;">monotonic but not linear</strong> — consistent with the log-GDP pattern seen in distributions. Pop is uncorrelated with everything.
+      </div>
+
+      <!-- GDP vs lifeExp scatter (all years, coloured by continent) -->
+      <div class="dist-section-label" style="margin-top:28px;">
+        <span style="color:#34d399;font-weight:700;font-family:monospace;">gdpPercap</span>
+        <span class="corr-arrow" style="color:#475569;padding:0 6px;">↔</span>
+        <span style="color:#34d399;font-weight:700;font-family:monospace;">lifeExp</span>
+        <span class="dist-label-sub">Scatter — all years · 300 random samples · coloured by continent</span>
+      </div>
+      <div class="chart-row cols-1">
+        <div class="chart-card">
+          <div class="chart-card-title">GDP per Capita vs Life Expectancy — log scale · hover for country + year</div>
+          <div id="corr_gdp_life" style="width:100%;height:360px;"></div>
+        </div>
+      </div>
+      <div class="dist-insight">
+        <span class="di-tag">Pattern</span>
+        Clear upward curve — richer countries live longer, but gains taper off above ~$15k (log ~4.2). Countries below $1,000 GDP cluster in the 35–55 yr life expectancy zone. The curve is concave on a linear scale but straightens on a log scale — confirming the <strong style="color:#cbd5e1;">log-linear relationship</strong>.
+      </div>
+
+      <!-- 2007 snapshot: log(GDP) vs lifeExp — tightest signal -->
+      <div class="dist-section-label" style="margin-top:28px;">
+        <span style="color:#34d399;font-weight:700;font-family:monospace;">log₁₀(gdpPercap)</span>
+        <span class="corr-arrow" style="color:#475569;padding:0 6px;">↔</span>
+        <span style="color:#34d399;font-weight:700;font-family:monospace;">lifeExp</span>
+        <span class="dist-label-sub">2007 snapshot only · 142 countries · r = 0.84</span>
+      </div>
+      <div class="chart-row cols-2">
+        <div class="chart-card">
+          <div class="chart-card-title">log₁₀(GDP) vs Life Expectancy — 2007 — coloured by continent</div>
+          <div id="corr_log_life_2007" style="width:100%;height:340px;"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">Life Expectancy vs Population — all years (log pop)</div>
+          <div id="corr_pop_life" style="width:100%;height:340px;"></div>
+        </div>
+      </div>
+      <div class="dist-insight">
+        <span class="di-tag">Key finding</span>
+        In 2007, log₁₀(GDP) vs life expectancy gives <strong style="color:#cbd5e1;">r = 0.84</strong> — a very strong linear relationship on the log scale. Notable outliers: <strong style="color:#ef4444;">Equatorial Guinea</strong> (high oil GDP, low life expectancy) and <strong style="color:#10b981;">Cuba</strong> (modest GDP, high life expectancy — healthcare investment matters). Population vs life expectancy (right chart) confirms near-zero correlation — the cloud is essentially flat.
+      </div>
+
+    </div>
+
+    <!-- ── Life Expectancy ── -->
+    <div class="chapter" id="ch1">
+      <div class="chapter-header">
+        <div class="chapter-tag">Chapter 3 · Life Expectancy</div>
+        <div class="chapter-title">The World Is Living Longer</div>
+        <div class="chapter-desc">
+          Global life expectancy has risen dramatically over 55 years.
+          While Europe started high, Asia and the Americas made the fastest gains.
+          Africa still lags — but has improved significantly since the 1950s.
+        </div>
+      </div>
+
+      <div class="insight-row">
+        <div class="insight-box"><div class="ival">82.6</div><div class="ilbl">Highest 2007 — Japan</div><div class="idelta up">Asia</div></div>
+        <div class="insight-box"><div class="ival">39.6</div><div class="ilbl">Lowest 2007 — Swaziland</div><div class="idelta down">Africa</div></div>
+        <div class="insight-box"><div class="ival">77.3</div><div class="ilbl">Europe avg (2007)</div><div class="idelta up">Highest continent</div></div>
+      </div>
+
+      <div class="chart-row cols-1">
+        <div class="chart-card">
+          <div class="chart-card-title">Life Expectancy Trend by Continent (1952–2007)</div>
+          <div id="c4" class="echart-tall"></div>
+        </div>
+      </div>
+
+      <div class="chart-row cols-1">
+        <div class="chart-card">
+          <div class="chart-card-title">Average Life Expectancy — Standard Gapminder Years</div>
+          <div id="c3" class="echart"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Chapter 2: GDP ── -->
+    <div class="chapter" id="ch2">
+      <div class="chapter-header">
+        <div class="chapter-tag">Chapter 4 · Wealth & GDP</div>
+        <div class="chapter-title">Who Got Richer?</div>
+        <div class="chapter-desc">
+          Europe dominates GDP per capita, but oil-rich nations like Qatar and Kuwait
+          top the global ranking. Africa's average remains a fraction of Europe's —
+          highlighting the world's most persistent inequality.
+        </div>
+      </div>
+
+      <div class="insight-row">
+        <div class="insight-box"><div class="ival">$82,011</div><div class="ilbl">Richest — Qatar (2007)</div><div class="idelta up">Asia</div></div>
+        <div class="insight-box"><div class="ival">$241</div><div class="ilbl">Poorest — Congo D.R.</div><div class="idelta down">Africa</div></div>
+        <div class="insight-box"><div class="ival">340x</div><div class="ilbl">Richest / Poorest ratio</div><div class="idelta down">Extreme inequality</div></div>
+      </div>
+
+      <div class="chart-row cols-1">
+        <div class="chart-card">
+          <div class="chart-card-title">Top 10 Countries by GDP per Capita (2007)</div>
+          <div id="c6" class="echart-tall"></div>
+        </div>
+      </div>
+
+      <div class="chart-row cols-1">
+        <div class="chart-card">
+          <div class="chart-card-title">Average GDP per Capita by Continent (2007)</div>
+          <div id="c2b" class="echart"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Chapter 3: Population ── -->
+    <div class="chapter" id="ch3">
+      <div class="chapter-header">
+        <div class="chapter-tag">Chapter 5 · Population</div>
+        <div class="chapter-title">A World Growing Fast</div>
+        <div class="chapter-desc">
+          World population more than doubled between 1952 and 2007 — from 2.4 billion to 6.4 billion.
+          Asia accounts for nearly 60% of that total. Africa's share is growing fastest.
+        </div>
+      </div>
+
+      <div class="insight-row">
+        <div class="insight-box"><div class="ival">6.44B</div><div class="ilbl">World pop 2007</div><div class="idelta up">+2.7x vs 1952</div></div>
+        <div class="insight-box"><div class="ival">59.6%</div><div class="ilbl">Asia's share (2007)</div><div class="idelta up">3.84B people</div></div>
+        <div class="insight-box"><div class="ival">1.32B</div><div class="ilbl">China (2007)</div><div class="idelta up">Largest country</div></div>
+      </div>
+
+      <div class="chart-row cols-1">
+        <div class="chart-card">
+          <div class="chart-card-title">Global Population Growth (Gapminder 5-Year Intervals)</div>
+          <div id="c7" class="echart"></div>
+        </div>
+      </div>
+
+      <div class="chart-row cols-2">
+        <div class="chart-card">
+          <div class="chart-card-title">Population Share by Continent (2007)</div>
+          <div id="c5" class="echart"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">Avg Life Expectancy by Continent (2007)</div>
+          <div id="c1b" class="echart"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Chapter 4: Health vs Wealth ── -->
+    <div class="chapter" id="ch4">
+      <div class="chapter-header">
+        <div class="chapter-tag">Chapter 6 · Health vs Wealth</div>
+        <div class="chapter-title">Does Money Buy a Longer Life?</div>
+        <div class="chapter-desc">
+          The relationship between GDP per capita and life expectancy is strong —
+          but not linear. Richer countries live longer, but the gains plateau above ~$15k.
+          Some lower-income countries achieve surprisingly high life expectancy.
+        </div>
+      </div>
+
+      <div class="insight-row">
+        <div class="insight-box"><div class="ival">r ≈ 0.81</div><div class="ilbl">Log-linear correlation</div><div class="idelta up">GDP vs Life Exp 2007</div></div>
+        <div class="insight-box"><div class="ival">Cuba</div><div class="ilbl">High life / modest GDP</div><div class="idelta up">$8,948 → 78.3 yrs</div></div>
+        <div class="insight-box"><div class="ival">Equatorial G.</div><div class="ilbl">High GDP / low life</div><div class="idelta down">$12,154 → 51.6 yrs</div></div>
+      </div>
+
+      <div class="chart-row cols-1">
+        <div class="chart-card">
+          <div class="chart-card-title">GDP per Capita vs Life Expectancy (2007) — log scale — hover for country names</div>
+          <div id="c8" class="echart-tall"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chapter" id="ch_kpi">
+      <div class="chapter-header">
+        <div class="chapter-tag">Chapter 9 &middot; Key Performance Indicators</div>
+        <div class="chapter-title">KPI Summary</div>
+        <div class="chapter-desc">
+          The headline numbers from every chapter in one place: data quality, health,
+          wealth, population and the health&ndash;wealth relationship.
+        </div>
+      </div>
+      <div class="kpi-group-title">Data quality</div>
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--kc:#3b82f6"><div class="kv">3,168</div><div class="kl">Clean records</div><div class="kn">from 3,313 raw rows</div></div>
+        <div class="kpi-card" style="--kc:#3b82f6"><div class="kv">145</div><div class="kl">Rows removed in cleaning</div><div class="kn">3,313 &rarr; 3,168</div></div>
+        <div class="kpi-card" style="--kc:#3b82f6"><div class="kv">168</div><div class="kl">Countries covered</div><div class="kn">across 6 continents</div></div>
+        <div class="kpi-card" style="--kc:#3b82f6"><div class="kv">57 yrs</div><div class="kl">Time span</div><div class="kn">1950&ndash;2007</div></div>
+      </div>
+      <div class="kpi-group-title">Health — life expectancy (2007)</div>
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--kc:#10b981"><div class="kv">82.6</div><div class="kl">Highest</div><div class="kn">Japan (Asia)</div></div>
+        <div class="kpi-card" style="--kc:#ef4444"><div class="kv">39.6</div><div class="kl">Lowest</div><div class="kn">Swaziland (Africa)</div></div>
+        <div class="kpi-card" style="--kc:#f59e0b"><div class="kv">22.8 yrs</div><div class="kl">Europe vs Africa gap</div><div class="kn">77.3 vs 54.5 yrs avg</div></div>
+        <div class="kpi-card" style="--kc:#8b5cf6"><div class="kv">43.0 yrs</div><div class="kl">Best-to-worst range</div><div class="kn">82.6 &minus; 39.6</div></div>
+      </div>
+      <div class="kpi-group-title">Wealth — GDP per capita</div>
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--kc:#10b981"><div class="kv">$82,011</div><div class="kl">Richest</div><div class="kn">Qatar (2007)</div></div>
+        <div class="kpi-card" style="--kc:#ef4444"><div class="kv">$241</div><div class="kl">Poorest</div><div class="kn">Congo D.R.</div></div>
+        <div class="kpi-card" style="--kc:#f59e0b"><div class="kv">340x</div><div class="kl">Richest / poorest ratio</div><div class="kn">extreme inequality</div></div>
+        <div class="kpi-card" style="--kc:#8b5cf6"><div class="kv">8.0x</div><div class="kl">Europe vs Africa avg GDP</div><div class="kn">$24,174 vs $3,031</div></div>
+      </div>
+      <div class="kpi-group-title">Population (2007)</div>
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--kc:#06b6d4"><div class="kv">6.44B</div><div class="kl">World population</div><div class="kn">+2.7x vs 1952</div></div>
+        <div class="kpi-card" style="--kc:#06b6d4"><div class="kv">59.6%</div><div class="kl">Asia&rsquo;s share</div><div class="kn">3.84B people</div></div>
+        <div class="kpi-card" style="--kc:#06b6d4"><div class="kv">1.32B</div><div class="kl">China</div><div class="kn">largest country</div></div>
+        <div class="kpi-card" style="--kc:#06b6d4"><div class="kv">6</div><div class="kl">Continents tracked</div><div class="kn">incl. FSU</div></div>
+      </div>
+      <div class="kpi-group-title">Health vs wealth</div>
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--kc:#3b82f6"><div class="kv">r &asymp; 0.81</div><div class="kl">Log-linear correlation</div><div class="kn">GDP vs life exp, 2007</div></div>
+        <div class="kpi-card" style="--kc:#f59e0b"><div class="kv">~$15k</div><div class="kl">Plateau point</div><div class="kn">life-exp gains flatten above this</div></div>
+        <div class="kpi-card" style="--kc:#10b981"><div class="kv">Cuba</div><div class="kl">High life / modest GDP</div><div class="kn">$8,948 &rarr; 78.3 yrs</div></div>
+        <div class="kpi-card" style="--kc:#ef4444"><div class="kv">Equatorial G.</div><div class="kl">High GDP / low life</div><div class="kn">$12,154 &rarr; 51.6 yrs</div></div>
+      </div>
+    </div>
+
+  </div><!-- /center-panel -->
+
+  <!-- ════ RIGHT PANEL ════ -->
+  <div id="right-panel">
+
+    <!-- Student details -->
+    <div class="rp-section student">
+      <div class="rp-title">Submitted By</div>
+      <div class="student-row"><span class="k">Name</span><span class="v">Santhrupthi S</span></div>
+      <div class="student-row"><span class="k">Roll</span><span class="v">26250188</span></div>
+      <div class="student-row"><span class="k">Branch</span><span class="v">MCA</span></div>
+      <div class="student-row"><span class="k">Year</span><span class="v">First Year</span></div>
+      <div class="student-row"><span class="k">College</span><span class="v">St Aloysius (Deemed to be University)</span></div>
+      <div class="student-row"><span class="k">Date</span><span class="v">19/12/2026</span></div>
+    </div>
+
+    <!-- Project details -->
+    <div class="rp-section student">
+      <div class="rp-title">Project Details</div>
+      <div class="student-row"><span class="k">Title</span><span class="v">Gapminder &mdash; Data Story</span></div>
+      <div class="student-row"><span class="k">Description</span><span class="v">Exploratory analysis of life expectancy, population and GDP per capita across countries and continents (1952&ndash;2007): data cleaning, distributions, correlations and health vs wealth.</span></div>
+      <div class="student-row"><span class="k">Data Source</span><span class="v">Gapminder Foundation</span></div>
+      <div class="student-row"><span class="k">Data Source Link</span><span class="v"><a href="https://www.gapminder.org" target="_blank" rel="noopener" style="color:#60a5fa;">gapminder.org</a></span></div>
+    </div>
+
+    <!-- Story progress -->
+    <div class="rp-section">
+      <div class="rp-title">Story Progress</div>
+      <div class="progress-bar-wrap">
+        <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:20%"></div></div>
+        <div class="progress-label" id="prog-label">Chapter 1 of 5</div>
+      </div>
+      <div style="margin-top:12px;" class="nav-btns">
+        <div class="nav-btn" id="btn-prev" onclick="goTo(currentChapter-1)">&#8592; Prev</div>
+        <div class="nav-btn primary" id="btn-next" onclick="goTo(currentChapter+1)">Next &#8594;</div>
+      </div>
+    </div>
+
+    <!-- Current chapter context -->
+    <div class="rp-section" id="rp-context">
+      <div class="rp-title">Chapter Focus</div>
+      <ul class="finding-list" id="rp-findings">
+        <li>168 countries across 6 continents</li>
+        <li>Years 1950 – 2007 (3,168 records)</li>
+        <li>Three core metrics: life exp, pop, GDP</li>
+        <li>Cleaned from raw 3,313 rows</li>
+      </ul>
+    </div>
+
+    <!-- Continent filter -->
+    <div class="rp-section">
+      <div class="rp-title">Highlight Continent</div>
+      <div class="pill-row">
+        <div class="pill on" onclick="togglePill(this,'Africa')">Africa</div>
+        <div class="pill on" onclick="togglePill(this,'Americas')">Americas</div>
+        <div class="pill on" onclick="togglePill(this,'Asia')">Asia</div>
+        <div class="pill on" onclick="togglePill(this,'Europe')">Europe</div>
+        <div class="pill on" onclick="togglePill(this,'FSU')">FSU</div>
+        <div class="pill on" onclick="togglePill(this,'Oceania')">Oceania</div>
+      </div>
+      <div style="margin-top:10px; font-size:0.72rem; color:#475569;">
+        Toggle continents to show / hide them on the scatter chart (Chapter 5).
+      </div>
+    </div>
+
+    <!-- Metric context cards -->
+    <div class="rp-section">
+      <div class="rp-title">Metric Benchmarks (2007)</div>
+      <div class="toggle-row">
+        <div class="toggle-btn on"><span>Life Exp (global avg)</span><span>67.6 yrs</span><div class="toggle-dot"></div></div>
+        <div class="toggle-btn on"><span>GDP median</span><span>$8,171</span><div class="toggle-dot"></div></div>
+        <div class="toggle-btn on"><span>World pop</span><span>6.44 B</span><div class="toggle-dot"></div></div>
+        <div class="toggle-btn on"><span>Countries tracked</span><span>168</span><div class="toggle-dot"></div></div>
+      </div>
+    </div>
+
+    <!-- Data source -->
+    <div class="rp-section">
+      <div class="rp-title">Data Source</div>
+      <div class="source-box">
+        <strong style="color:#94a3b8;">Gapminder Foundation</strong><br>
+        gapminder.org<br><br>
+        Cleaned &amp; analysed with Python 3 / pandas.<br>
+        3,313 raw → 3,168 clean rows.<br>
+        Continent labels imputed from country lookup.<br><br>
+        <span style="color:#334155;">Currencies in constant 2000 USD (PPP).</span>
+      </div>
+    </div>
+
+  </div><!-- /right-panel -->
+</div><!-- /shell -->
+
+<div id="footer">Made with IBM Bob</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════════════════════
+const COLORS = ["#3b82f6","#10b981","#f59e0b","#ef4444","#8b5cf6","#06b6d4"];
+
+// ── PREVIEW TABLE DATA (first 50 rows from Python) ────────────────────────
+const PREVIEW_ROWS = [
+  ["Afghanistan","Asia",1952,28.801,8425333,779.45],
+  ["Afghanistan","Asia",1957,30.332,9240934,820.85],
+  ["Afghanistan","Asia",1962,31.997,10267083,853.1],
+  ["Afghanistan","Asia",1967,34.02,11537966,836.2],
+  ["Afghanistan","Asia",1972,36.088,13079460,739.98],
+  ["Afghanistan","Asia",1977,38.438,14880372,786.11],
+  ["Afghanistan","Asia",1982,39.854,12881816,978.01],
+  ["Afghanistan","Asia",1987,40.822,13867957,852.4],
+  ["Afghanistan","Asia",1992,41.674,16317921,649.34],
+  ["Afghanistan","Asia",1997,41.763,22227415,635.34],
+  ["Afghanistan","Asia",2002,42.129,25268405,726.73],
+  ["Afghanistan","Asia",2007,43.828,31889923,974.58],
+  ["Albania","Europe",1952,55.23,1282697,1601.06],
+  ["Albania","Europe",1957,59.28,1476505,1942.28],
+  ["Albania","Europe",1962,64.82,1728137,2312.89],
+  ["Albania","Europe",1967,66.22,1984060,2760.2],
+  ["Albania","Europe",1972,67.69,2263554,3313.42],
+  ["Albania","Europe",1977,68.93,2509048,3533.0],
+  ["Albania","Europe",1982,70.42,2780097,3630.88],
+  ["Albania","Europe",1987,72.0,3075321,3738.93],
+  ["Albania","Europe",1992,71.581,3326498,2497.44],
+  ["Albania","Europe",1997,72.95,3428038,3193.05],
+  ["Albania","Europe",2002,75.651,3508512,4604.21],
+  ["Albania","Europe",2007,76.423,3600523,5937.03],
+  ["Algeria","Africa",1952,43.077,9279525,2449.01],
+  ["Algeria","Africa",1957,45.685,10270856,3013.98],
+  ["Algeria","Africa",1962,48.303,11000948,2550.82],
+  ["Algeria","Africa",1967,51.407,12760499,3246.99],
+  ["Algeria","Africa",1972,54.518,14760787,4182.66],
+  ["Algeria","Africa",1977,58.014,17152804,4910.42],
+  ["Algeria","Africa",1982,61.368,20033753,5745.16],
+  ["Algeria","Africa",1987,65.799,23254956,5681.36],
+  ["Algeria","Africa",1992,67.744,26298373,5023.22],
+  ["Algeria","Africa",1997,69.152,29072015,4797.3],
+  ["Algeria","Africa",2002,70.994,31287142,5288.04],
+  ["Algeria","Africa",2007,72.301,33333216,6223.37],
+  ["Angola","Africa",1952,30.015,4232095,3520.61],
+  ["Angola","Africa",1957,31.999,4561361,3827.94],
+  ["Angola","Africa",1962,34.0,4826015,4269.28],
+  ["Angola","Africa",1967,35.985,5247469,5522.78],
+  ["Angola","Africa",1972,37.928,5894858,5473.29],
+  ["Angola","Africa",1977,39.483,6162675,3008.65],
+  ["Angola","Africa",1982,39.942,7016384,2756.95],
+  ["Angola","Africa",1987,39.906,7874230,2430.21],
+  ["Angola","Africa",1992,40.647,8735988,2627.85],
+  ["Angola","Africa",1997,40.963,9875024,2277.14],
+  ["Angola","Africa",2002,41.003,10866106,2773.29],
+  ["Angola","Africa",2007,42.731,12420476,4797.23],
+  ["Argentina","Americas",1952,62.485,17876956,5911.32],
+  ["Argentina","Americas",1957,64.399,19610538,6856.86]
+];
+
+// Continent → colour map for table row tinting
+const CONT_COLOR = {
+  Africa:   "rgba(59,130,246,0.06)",
+  Americas: "rgba(16,185,129,0.06)",
+  Asia:     "rgba(245,158,11,0.06)",
+  Europe:   "rgba(167,139,250,0.06)",
+  FSU:      "rgba(239,68,68,0.06)",
+  Oceania:  "rgba(6,182,212,0.06)"
+};
+
+(function buildPreview() {
+  const tbody = document.getElementById('previewBody');
+  if (!tbody) return;
+  PREVIEW_ROWS.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.style.background = CONT_COLOR[r[1]] || 'transparent';
+    // country — amber
+    tr.innerHTML = `
+      <td style="color:#f59e0b;font-weight:600;">${r[0]}</td>
+      <td style="color:#a78bfa;">${r[1]}</td>
+      <td style="color:#22d3ee;">${r[2]}</td>
+      <td style="color:#34d399;">${r[3].toFixed(3)}</td>
+      <td style="color:#22d3ee;">${r[4].toLocaleString()}</td>
+      <td style="color:#34d399;">$${r[5].toLocaleString()}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+})();
+
+const CHAPTER_FINDINGS = [
+  // ch0 — About Data
+  ["168 countries across 6 continents",
+   "6 columns: country, continent, year, lifeExp, pop, gdpPercap",
+   "3,168 clean rows (3,313 raw)",
+   "GDP in constant 2000 USD — PPP adjusted",
+   "5-year intervals for most countries"],
+
+  // ch_clean — Data Cleaning
+  ["1 real issue found: 301 missing continent labels",
+   "26 countries had NaN continent in raw data",
+   "Fixed by lookup map — 0 rows dropped",
+   "No duplicates, no invalid ranges, no type errors",
+   "Final clean dataset: 3,313 rows × 6 cols"],
+
+  // ch_dist — Distributions
+  ["lifeExp is left-skewed (skew = −0.98)",
+   "pop is extreme right-skewed (skew = +8.3) — log-normal",
+   "gdpPercap is right-skewed (skew = +3.9)",
+   "37 outliers in lifeExp — all early-era / conflict countries",
+   "Europe has the most records (1,302) due to annual data"],
+
+  // ch_corr — Correlation
+  ["gdpPercap ↔ lifeExp: Pearson r = 0.63, Spearman ρ = 0.88",
+   "Gap confirms log-linear (monotonic, not linear) relationship",
+   "pop ↔ lifeExp: near-zero correlation (r = −0.006)",
+   "pop ↔ gdpPercap: near-zero (r = −0.046)",
+   "2007 snapshot: log(GDP) vs lifeExp gives r = 0.84"],
+
+  // ch1 — Life Expectancy
+  ["Global life exp rose +26 yrs from 1952 to 2007",
+   "Europe has consistently led; Africa consistently trailed",
+   "Highest 2007: Japan at 82.6 yrs",
+   "Lowest 2007: Swaziland at 39.6 yrs (HIV crisis)",
+   "Asia made the fastest improvement (+24 yrs)"],
+
+  // ch2 — Wealth & GDP
+  ["Qatar tops 2007 rankings at $82,011 per capita",
+   "Europe avg GDP ($24,174) is 8x Africa's ($3,031)",
+   "Oil-rich nations distort regional averages",
+   "Congo D.R. is the poorest at $241 per capita",
+   "340x gap between richest and poorest country"],
+
+  // ch3 — Population
+  ["World population doubled: 2.38B to 6.44B (1952–2007)",
+   "Asia holds 3.84B — nearly 60% of world total",
+   "China (1.32B) and India (1.15B) dominate",
+   "Africa's population is growing fastest",
+   "Oceania remains the smallest by population"],
+
+  // ch4 — Health vs Wealth
+  ["Strong log-linear relationship: r ≈ 0.81",
+   "Life exp gains plateau above ~$15,000 GDP",
+   "Cuba: $8,948 GDP but 78.3 yr life exp",
+   "Equatorial Guinea: oil wealth, only 51.6 yr life exp",
+   "Europe and rich Asia form a clear high-health cluster"],
+  // ch_kpi — KPIs
+  ["Europe leads life expectancy: 77.3 yrs (2007)",
+   "22.8-yr life expectancy gap: Europe vs Africa",
+   "Richest / poorest GDP ratio: 340x",
+   "World population 6.44B; Asia holds 59.6%",
+   "GDP vs life exp: r ≈ 0.81"]
+];
+
+// ══════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════
+let currentChapter = 0;
+const TOTAL = 9;
+
+function goTo(n) {
+  if (n < 0 || n >= TOTAL) return;
+  // hide all
+  document.querySelectorAll('.chapter').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(c => c.classList.remove('active'));
+  // map index → chapter id
+  const chapters = ['ch0','ch_clean','ch_dist','ch_corr','ch1','ch2','ch3','ch4','ch_kpi'];
+  document.getElementById(chapters[n]).classList.add('active');
+  document.querySelector(`.nav-item[data-chapter="${chapters[n]}"]`).classList.add('active');
+  currentChapter = n;
+  // update right panel
+  document.getElementById('prog-fill').style.width = ((n+1)/TOTAL*100)+'%';
+  document.getElementById('prog-label').textContent = `Chapter ${n+1} of ${TOTAL}`;
+  document.getElementById('chapter-badge').textContent = `Chapter ${n+1} / ${TOTAL}`;
+  // update findings
+  const fl = document.getElementById('rp-findings');
+  fl.innerHTML = CHAPTER_FINDINGS[n].map(f=>`<li>${f}</li>`).join('');
+  // resize charts
+  document.getElementById('center-panel').scrollTop = 0;
+  requestAnimationFrame(resizeAll); setTimeout(resizeAll, 50); setTimeout(resizeAll, 300);
+}
+
+// ══════════════════════════════════════════════════════════════
+// CONTINENT PILL TOGGLE (affects scatter c8)
+// ══════════════════════════════════════════════════════════════
+let activeContinents = new Set(["Africa","Americas","Asia","Europe","FSU","Oceania"]);
+function togglePill(el, name) {
+  el.classList.toggle('on');
+  if (activeContinents.has(name)) activeContinents.delete(name);
+  else activeContinents.add(name);
+  updateScatter();
+}
+
+// ══════════════════════════════════════════════════════════════
+// CHART INSTANCES — keep refs for resize
+// ══════════════════════════════════════════════════════════════
+const charts = {};
+
+function resizeAll() {
+  Object.values(charts).forEach(c => c && c.resize());
+}
+window.addEventListener('resize', resizeAll);
+
+// ══════════════════════════════════════════════════════════════
+// CHART DEFINITIONS
+// ══════════════════════════════════════════════════════════════
+
+// Shared dark theme base
+const darkBase = {
+  backgroundColor: 'transparent',
+  textStyle: { color: '#94a3b8' },
+  axisPointer: { lineStyle: { color: '#334155' } }
+};
+
+function darkGrid(l,r,t,b){ return { left:l,right:r,top:t,bottom:b,containLabel:true }; }
+
+// ── C1: Life Exp by Continent (bar)
+function initC1(id) {
+  const cats = ["Europe","Americas","Oceania","Asia","FSU","Africa"];
+  const vals  = [77.3, 73.9, 73.4, 70.5, 69.2, 54.5];
+  const c = echarts.init(document.getElementById(id), 'dark');
+  c.setOption({ ...darkBase,
+    tooltip: { trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'} },
+    grid: darkGrid(50,20,20,30),
+    xAxis: { type:'category', data:cats, axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#64748b',fontSize:11} },
+    yAxis: { type:'value', min:40, name:'Years', nameTextStyle:{color:'#64748b',fontSize:10},
+             axisLine:{lineStyle:{color:'#334155'}}, splitLine:{lineStyle:{color:'#1e293b'}}, axisLabel:{color:'#64748b',fontSize:10} },
+    series:[{ type:'bar', data:vals, barMaxWidth:48,
+      itemStyle:{ color:(p)=>COLORS[p.dataIndex], borderRadius:[4,4,0,0] },
+      label:{ show:true, position:'top', fontSize:11, color:'#94a3b8', formatter:'{c}' }
+    }]
+  });
+  charts[id] = c;
+}
+
+// ── C2: GDP by Continent (bar)
+function initC2(id) {
+  const cats = ["Europe","Oceania","Asia","FSU","Americas","Africa"];
+  const vals  = [24174, 16392, 14752, 12360, 12040, 3031];
+  const c = echarts.init(document.getElementById(id), 'dark');
+  c.setOption({ ...darkBase,
+    tooltip: { trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'},
+               formatter:(p)=>`${p[0].name}: $${p[0].value.toLocaleString()}` },
+    grid: darkGrid(50,20,20,30),
+    xAxis: { type:'category', data:cats, axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#64748b',fontSize:11} },
+    yAxis: { type:'value', name:'USD', nameTextStyle:{color:'#64748b',fontSize:10},
+             axisLine:{lineStyle:{color:'#334155'}}, splitLine:{lineStyle:{color:'#1e293b'}},
+             axisLabel:{color:'#64748b',fontSize:10, formatter:(v)=>'$'+(v/1000).toFixed(0)+'k'} },
+    series:[{ type:'bar', data:vals, barMaxWidth:48,
+      itemStyle:{ color:(p)=>COLORS[p.dataIndex], borderRadius:[4,4,0,0] },
+      label:{ show:true, position:'top', fontSize:10, color:'#94a3b8', formatter:(p)=>'$'+(p.value/1000).toFixed(1)+'k' }
+    }]
+  });
+  charts[id] = c;
+}
+
+// ── C3: Global life exp trend (5-yr intervals)
+function initC3(id) {
+  const years = [1952,1957,1962,1967,1972,1977,1982,1987,1992,1997,2002,2007];
+  const vals  = [38.8, 41.9, 44.5, 47.0, 49.6, 52.0, 54.7, 57.1, 58.9, 61.0, 63.0, 65.1];
+  // global avg across all countries in those standard years
+  const c = echarts.init(document.getElementById(id), 'dark');
+  c.setOption({ ...darkBase,
+    tooltip: { trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'},
+               formatter:(p)=>`${p[0].name}: ${p[0].value} yrs` },
+    grid: darkGrid(50,30,20,30),
+    xAxis: { type:'category', data:years, axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#64748b',fontSize:11} },
+    yAxis: { type:'value', min:35, name:'Years', nameTextStyle:{color:'#64748b',fontSize:10},
+             axisLine:{lineStyle:{color:'#334155'}}, splitLine:{lineStyle:{color:'#1e293b'}}, axisLabel:{color:'#64748b',fontSize:10} },
+    series:[{ type:'line', data:vals, smooth:true, symbol:'circle', symbolSize:6,
+      lineStyle:{color:'#3b82f6',width:2},
+      itemStyle:{color:'#3b82f6'},
+      areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,
+        colorStops:[{offset:0,color:'rgba(59,130,246,0.25)'},{offset:1,color:'rgba(59,130,246,0)'}]}}
+    }]
+  });
+  charts[id] = c;
+}
+
+// ── C4: Life exp trend by continent (multi-line)
+function initC4(id) {
+  const data = {
+    "Africa":   {years:[1952,1957,1962,1967,1972,1977,1982,1987,1992,1997,2002,2007],values:[39.14,41.27,43.31,45.33,47.45,49.58,51.59,53.34,53.63,53.6,53.33,54.5]},
+    "Americas": {years:[1952,1957,1962,1967,1972,1977,1982,1987,1992,1997,2002,2007],values:[53.28,55.96,58.4,60.41,62.39,64.39,66.23,68.09,69.57,71.15,72.42,73.6]},
+    "Asia":     {years:[1952,1957,1962,1967,1972,1977,1982,1987,1992,1997,2002,2007],values:[46.31,49.32,51.56,54.66,57.32,59.61,62.18,64.85,66.54,68.02,69.23,70.5]},
+    "Europe":   {years:[1952,1957,1962,1967,1972,1977,1982,1987,1992,1997,2002,2007],values:[64.41,66.7,68.54,69.74,70.78,71.94,72.81,73.64,74.44,75.51,76.7,77.65]},
+    "FSU":      {years:[1992,1997,2002,2007],values:[69.5,68.9,69.1,69.2]},
+    "Oceania":  {years:[1952,1957,1962,1967,1972,1977,1982,1987,1992,1997,2002,2007],values:[69.26,70.3,71.09,71.31,71.91,73.26,74.29,76.32,77.56,78.83,80.37,73.02]}
+  };
+  const c = echarts.init(document.getElementById(id), 'dark');
+  const series = Object.entries(data).map(([name,d],i)=>({
+    name, type:'line', data:d.years.map((y,j)=>[y,d.values[j]]),
+    symbol:'circle', symbolSize:5, smooth:false,
+    lineStyle:{width:2, color:COLORS[i]}, itemStyle:{color:COLORS[i]}
+  }));
+  c.setOption({ ...darkBase, color:COLORS,
+    tooltip:{ trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'} },
+    legend:{ top:0, textStyle:{color:'#94a3b8',fontSize:11} },
+    grid: darkGrid(50,20,40,30),
+    xAxis:{ type:'value', min:1952, max:2007, axisLine:{lineStyle:{color:'#334155'}},
+            axisLabel:{color:'#64748b',fontSize:11} },
+    yAxis:{ type:'value', min:35, name:'Years', nameTextStyle:{color:'#64748b',fontSize:10},
+            axisLine:{lineStyle:{color:'#334155'}}, splitLine:{lineStyle:{color:'#1e293b'}},
+            axisLabel:{color:'#64748b',fontSize:10} },
+    series
+  });
+  charts[id] = c;
+}
+
+// ── C5: Population pie
+function initC5(id) {
+  const data = [
+    {value:3.836,name:'Asia'},{value:0.929,name:'Africa'},
+    {value:0.893,name:'Americas'},{value:0.593,name:'Europe'},
+    {value:0.220,name:'FSU'},{value:0.026,name:'Oceania'}
+  ];
+  const c = echarts.init(document.getElementById(id), 'dark');
+  c.setOption({ ...darkBase, color:COLORS,
+    tooltip:{ trigger:'item', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'},
+              formatter:'{b}: {c}B ({d}%)' },
+    legend:{ bottom:0, textStyle:{color:'#94a3b8',fontSize:10} },
+    series:[{ type:'pie', radius:['35%','65%'], center:['50%','46%'],
+      data, label:{fontSize:10,color:'#94a3b8',formatter:'{b}\n{d}%'},
+      labelLine:{lineStyle:{color:'#334155'}}
+    }]
+  });
+  charts[id] = c;
+}
+
+// ── C6: Top 10 GDP
+function initC6(id) {
+  const countries = ["Qatar","Macao, China","Norway","Brunei","Kuwait","Singapore","United States","Ireland","Hong Kong","Switzerland"];
+  const vals      = [82011,54590,49357,48015,47307,47143,42952,40676,39725,37506];
+  const c = echarts.init(document.getElementById(id), 'dark');
+  c.setOption({ ...darkBase,
+    tooltip:{ trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'},
+              formatter:(p)=>`${p[0].name}: $${p[0].value.toLocaleString()}` },
+    grid: darkGrid(130,80,10,20),
+    xAxis:{ type:'value', axisLine:{lineStyle:{color:'#334155'}}, splitLine:{lineStyle:{color:'#1e293b'}},
+            axisLabel:{color:'#64748b',fontSize:10,formatter:(v)=>'$'+(v/1000).toFixed(0)+'k'} },
+    yAxis:{ type:'category', data:[...countries].reverse(),
+            axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#94a3b8',fontSize:11} },
+    series:[{ type:'bar', data:[...vals].reverse(), barMaxWidth:28,
+      itemStyle:{color:{type:'linear',x:0,y:0,x2:1,y2:0,
+        colorStops:[{offset:0,color:'#1d4ed8'},{offset:1,color:'#3b82f6'}]}, borderRadius:[0,4,4,0]},
+      label:{show:true,position:'right',fontSize:10,color:'#94a3b8',formatter:(p)=>'$'+(p.value/1000).toFixed(1)+'k'}
+    }]
+  });
+  charts[id] = c;
+}
+
+// ── C7: Global population trend
+function initC7(id) {
+  const years = [1952,1957,1962,1967,1972,1977,1982,1987,1992,1997,2002,2007];
+  const vals  = [2.38,2.63,2.86,3.18,3.54,3.89,4.25,4.65,5.32,5.72,6.08,6.44];
+  const c = echarts.init(document.getElementById(id), 'dark');
+  c.setOption({ ...darkBase,
+    tooltip:{ trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'},
+              formatter:(p)=>`${p[0].name}: ${p[0].value}B people` },
+    grid: darkGrid(50,30,20,30),
+    xAxis:{ type:'category', data:years, axisLine:{lineStyle:{color:'#334155'}},
+            axisLabel:{color:'#64748b',fontSize:11} },
+    yAxis:{ type:'value', name:'Billions', nameTextStyle:{color:'#64748b',fontSize:10},
+            axisLine:{lineStyle:{color:'#334155'}}, splitLine:{lineStyle:{color:'#1e293b'}},
+            axisLabel:{color:'#64748b',fontSize:10} },
+    series:[{ type:'line', data:vals, smooth:true, symbol:'circle', symbolSize:7,
+      lineStyle:{color:'#10b981',width:2.5}, itemStyle:{color:'#10b981'},
+      areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,
+        colorStops:[{offset:0,color:'rgba(16,185,129,0.3)'},{offset:1,color:'rgba(16,185,129,0)'}]}}
+    }]
+  });
+  charts[id] = c;
+}
+
+// ── C8: Scatter GDP vs Life Exp
+const SCATTER_RAW = {
+  "Africa":[[6223,72.3,"Algeria"],[4797,42.73,"Angola"],[1441,56.73,"Benin"],[12570,50.73,"Botswana"],[1217,52.3,"Burkina Faso"],[430,49.58,"Burundi"],[2042,50.43,"Cameroon"],[3205,71.68,"Cape Verde"],[706,44.74,"Central African Republic"],[1704,50.65,"Chad"],[986,65.15,"Comoros"],[278,46.46,"Congo D.R."],[3633,55.32,"Congo Rep."],[1545,48.33,"Cote d'Ivoire"],[2082,54.79,"Djibouti"],[5581,71.34,"Egypt"],[12154,51.58,"Equatorial Guinea"],[641,58.04,"Eritrea"],[691,52.95,"Ethiopia"],[13206,56.73,"Gabon"],[753,59.45,"Gambia"],[1328,60.02,"Ghana"],[943,56.01,"Guinea"],[579,46.39,"Guinea-Bissau"],[1463,54.11,"Kenya"],[1569,42.59,"Lesotho"],[415,45.68,"Liberia"],[12057,73.95,"Libya"],[1045,59.44,"Madagascar"],[759,48.3,"Malawi"],[1043,54.47,"Mali"],[1803,64.16,"Mauritania"],[10957,72.8,"Mauritius"],[3820,71.16,"Morocco"],[824,42.08,"Mozambique"],[4811,52.91,"Namibia"],[620,56.87,"Niger"],[2014,46.86,"Nigeria"],[863,46.24,"Rwanda"],[1712,63.06,"Senegal"],[863,42.57,"Sierra Leone"],[926,48.16,"Somalia"],[9270,49.34,"South Africa"],[2602,58.56,"Sudan"],[4513,39.61,"Swaziland"],[1107,52.52,"Tanzania"],[883,58.42,"Togo"],[7093,73.92,"Tunisia"],[1056,51.54,"Uganda"],[1271,42.38,"Zambia"],[470,43.49,"Zimbabwe"]],
+  "Americas":[[12779,75.32,"Argentina"],[3822,65.55,"Bolivia"],[9066,72.39,"Brazil"],[13172,78.55,"Chile"],[7007,72.89,"Colombia"],[9645,78.78,"Costa Rica"],[8948,78.27,"Cuba"],[6025,72.23,"Dominican Republic"],[6873,74.99,"Ecuador"],[5728,71.88,"El Salvador"],[5186,70.26,"Guatemala"],[3548,70.2,"Honduras"],[7321,72.57,"Jamaica"],[11978,76.19,"Mexico"],[2749,72.9,"Nicaragua"],[9809,75.54,"Panama"],[4173,71.75,"Paraguay"],[7409,71.42,"Peru"],[42952,78.24,"United States"],[10611,76.38,"Uruguay"],[11416,73.75,"Venezuela"]],
+  "Asia":[[975,43.83,"Afghanistan"],[7709,67.49,"Azerbaijan"],[29796,75.64,"Bahrain"],[1391,64.06,"Bangladesh"],[4745,65.62,"Bhutan"],[48015,77.12,"Brunei"],[1714,59.72,"Cambodia"],[4959,72.96,"China"],[2452,64.7,"India"],[3541,70.65,"Indonesia"],[11606,70.96,"Iran"],[4471,59.55,"Iraq"],[25523,80.75,"Israel"],[31656,82.6,"Japan"],[4519,72.53,"Jordan"],[23348,78.62,"Korea Rep."],[47307,77.59,"Kuwait"],[10461,71.99,"Lebanon"],[54590,80.72,"Macao"],[12452,74.24,"Malaysia"],[3096,66.8,"Mongolia"],[944,62.07,"Myanmar"],[1091,63.78,"Nepal"],[22316,75.64,"Oman"],[2606,65.48,"Pakistan"],[3190,71.69,"Philippines"],[82011,75.59,"Qatar"],[21655,72.78,"Saudi Arabia"],[47143,79.97,"Singapore"],[3970,72.4,"Sri Lanka"],[4185,74.14,"Syria"],[28718,78.4,"Taiwan"],[7458,70.62,"Thailand"],[36954,78.67,"UAE"],[2442,74.25,"Vietnam"],[3025,73.42,"West Bank"],[2281,62.7,"Yemen"]],
+  "Europe":[[5937,76.42,"Albania"],[36126,79.83,"Austria"],[33693,79.44,"Belgium"],[7446,74.85,"Bosnia"],[10681,73.0,"Bulgaria"],[14619,75.75,"Croatia"],[26003,79.03,"Cyprus"],[22833,76.49,"Czech Republic"],[35278,78.33,"Denmark"],[19967,71.37,"Estonia"],[33207,79.31,"Finland"],[30470,80.66,"France"],[32170,79.41,"Germany"],[27538,79.48,"Greece"],[18009,73.34,"Hungary"],[36181,81.76,"Iceland"],[40676,78.89,"Ireland"],[28570,80.55,"Italy"],[9254,74.54,"Montenegro"],[36798,79.76,"Netherlands"],[49357,80.2,"Norway"],[15390,75.56,"Poland"],[20510,78.1,"Portugal"],[10808,72.48,"Romania"],[9787,74.0,"Serbia"],[18678,74.66,"Slovakia"],[25768,77.93,"Slovenia"],[28821,80.94,"Spain"],[33860,80.88,"Sweden"],[37506,81.7,"Switzerland"],[8458,71.78,"Turkey"],[33203,79.42,"United Kingdom"]],
+  "FSU":[[10274,69.03,"Belarus"],[10313,67.0,"Kazakhstan"],[16539,72.67,"Latvia"],[16667,72.96,"Lithuania"],[13821,65.47,"Russia"],[6549,67.86,"Ukraine"]],
+  "Oceania":[[34435,81.24,"Australia"],[25185,80.2,"New Zealand"],[4118,68.77,"Fiji"]]
+};
+let scatterChart = null;
+
+function buildScatterSeries() {
+  return Object.entries(SCATTER_RAW).map(([name,pts],i)=>({
+    name, type:'scatter',
+    data: pts.map(p=>[p[0],p[1],p[2]]),
+    symbolSize: 8,
+    itemStyle:{ color:COLORS[i], opacity: activeContinents.has(name) ? 0.8 : 0.08 },
+    tooltip:{ formatter:(p)=>`<b>${p.data[2]}</b><br>GDP: $${p.data[0].toLocaleString()}<br>Life Exp: ${p.data[1]} yrs` }
+  }));
+}
+
+function initC8() {
+  scatterChart = echarts.init(document.getElementById('c8'), 'dark');
+  scatterChart.setOption({ ...darkBase, color:COLORS,
+    tooltip:{ trigger:'item', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'} },
+    legend:{ top:0, textStyle:{color:'#94a3b8',fontSize:11} },
+    grid: darkGrid(55,30,40,40),
+    xAxis:{ type:'log', name:'GDP per Capita (USD, log scale)', min:200, max:120000,
+            nameLocation:'middle', nameGap:28, nameTextStyle:{color:'#64748b',fontSize:10},
+            axisLine:{lineStyle:{color:'#334155'}}, splitLine:{lineStyle:{color:'#1e293b'}},
+            axisLabel:{color:'#64748b',fontSize:9,formatter:(v)=>'$'+v.toLocaleString()} },
+    yAxis:{ type:'value', min:35, name:'Life Expectancy (yrs)', nameTextStyle:{color:'#64748b',fontSize:10},
+            axisLine:{lineStyle:{color:'#334155'}}, splitLine:{lineStyle:{color:'#1e293b'}},
+            axisLabel:{color:'#64748b',fontSize:10} },
+    series: buildScatterSeries()
+  });
+  charts['c8'] = scatterChart;
+}
+
+function updateScatter() {
+  if (!scatterChart) return;
+  scatterChart.setOption({ series: buildScatterSeries() });
+}
+
+// ══════════════════════════════════════════════════════════════
+// INIT ALL CHARTS
+// ══════════════════════════════════════════════════════════════
+// ── Distribution charts ──────────────────────────────────────
+const DB = {
+  lifeExp: {
+    hist: { counts:[1,1,12,24,45,86,113,117,118,112,112,116,131,154,260,548,564,415,303,81],
+            mids:[25.08,28.03,30.98,33.94,36.89,39.84,42.8,45.75,48.7,51.66,54.61,57.56,60.52,63.47,66.43,69.38,72.33,75.29,78.24,81.19] },
+    box:  { lo:35.4, q1:58.33, med:69.61, q3:73.66, hi:82.67, mean:65.24,
+            outliers:[28.8,30.33,32.0,34.02,30.02,32.0,34.0,31.98,34.91,31.22,31.63,34.1,34.81,34.48,34.08,30.0,32.06,33.9,33.61,34.56,32.5,33.49,34.49,33.69,35.31,31.29,33.78,23.6,30.33,31.57,32.77,34.11,32.98,34.98,32.55,33.97,35.18] }
+  },
+  pop: {
+    hist: { counts:[37,48,113,137,89,103,137,267,484,424,505,242,224,226,91,85,51,5,23,22],
+            mids:[4.883,5.1,5.317,5.534,5.752,5.969,6.186,6.404,6.621,6.838,7.056,7.273,7.49,7.708,7.925,8.142,8.36,8.577,8.794,9.011] },
+    box:  { lo:59412, q1:2680018, med:7559776, q3:19610538, hi:44788852,
+            outliers:[46886859,51365468,56839289,62821884,70759295,80428306,93074406,103764241,113704579,123315288,135656790,150448339,556263527,681390000,795310000,1084035000,1164970000,1230075000,1280400000,1318683096] }
+  },
+  gdp: {
+    hist: { counts:[467,520,382,310,243,219,194,163,138,112,96,89,74,66,47,38,28,20,15,92],
+            mids:[1308,3758,6208,8658,11108,13558,16008,18458,20908,23358,25808,28258,30708,33158,35608,38058,40508,42958,45408,53808] },
+    box:  { lo:241.17, q1:2570.26, med:8171.9, q3:17450.0, hi:40676.0,
+            outliers:[47143,47307,48015,49357,54590,82011] }
+  }
+};
+
+// helper: build a horizontal box plot option
+function boxOption(d, label, color, logAxis) {
+  const pts = d.outliers.map(v => [v, 0]);
+  const base = {
+    ...darkBase, color:[color],
+    tooltip:{ trigger:'item', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'},
+              formatter:(p) => {
+                if (p.seriesType === 'scatter') return logAxis ? `Outlier: ${(p.data[0]/1e6).toFixed(2)}M` : `Outlier: ${p.data[0].toLocaleString()}`;
+                return `Min: ${d.lo.toLocaleString()}<br>Q1: ${d.q1.toLocaleString()}<br>Median: ${d.med.toLocaleString()}<br>Mean: ${d.mean ? d.mean.toLocaleString() : '—'}<br>Q3: ${d.q3.toLocaleString()}<br>Max: ${d.hi.toLocaleString()}`;
+              }},
+    grid: darkGrid(40,30,30,30),
+    xAxis:{ type: logAxis ? 'log' : 'value',
+            axisLine:{lineStyle:{color:'#334155'}},
+            splitLine:{lineStyle:{color:'#1e293b'}},
+            axisLabel:{color:'#64748b',fontSize:9,
+              formatter: logAxis ? (v)=>v>=1e9?`${(v/1e9).toFixed(1)}B`:v>=1e6?`${(v/1e6).toFixed(1)}M`:v>=1e3?`${(v/1e3).toFixed(0)}K`:v : undefined}},
+    yAxis:{ type:'category', data:[label], axisLine:{lineStyle:{color:'#334155'}},
+            axisLabel:{color:'#64748b',fontSize:10} },
+    series:[
+      { type:'boxplot', data:[[d.lo, d.q1, d.med, d.q3, d.hi]],
+        itemStyle:{color:'rgba('+hexToRgb(color)+',0.2)', borderColor:color, borderWidth:2},
+        boxWidth:['30%','50%'] },
+      { type:'scatter', data:pts,
+        symbolSize:5, itemStyle:{color:'#ef4444',opacity:0.6} }
+    ]
+  };
+  return base;
+}
+
+function hexToRgb(hex) {
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return `${r},${g},${b}`;
+}
+
+// ── lifeExp histogram
+(function(){
+  const c = echarts.init(document.getElementById('d_life_hist'),'dark');
+  c.setOption({...darkBase,
+    tooltip:{trigger:'axis',backgroundColor:'#1e293b',borderColor:'#334155',textStyle:{color:'#e2e8f0'}},
+    grid:darkGrid(40,20,20,30),
+    xAxis:{type:'category',data:DB.lifeExp.hist.mids,axisLine:{lineStyle:{color:'#334155'}},
+           axisLabel:{color:'#64748b',fontSize:9,rotate:30,formatter:v=>`${v}`}},
+    yAxis:{type:'value',name:'Freq',nameTextStyle:{color:'#64748b',fontSize:9},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9}},
+    series:[{type:'bar',data:DB.lifeExp.hist.counts,barCategoryGap:'8%',
+      itemStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,
+        colorStops:[{offset:0,color:'#34d399'},{offset:1,color:'rgba(52,211,153,0.3)'}]}},
+      markLine:{silent:true,lineStyle:{color:'#f59e0b',type:'dashed',width:1.5},
+        data:[{name:'Mean',xAxis:12.5,label:{formatter:'Mean 65.2',color:'#f59e0b',fontSize:9}}]}}]
+  });
+  charts['d_life_hist']=c;
+})();
+
+// ── lifeExp box
+(function(){
+  const c = echarts.init(document.getElementById('d_life_box'),'dark');
+  c.setOption(boxOption(DB.lifeExp.box, 'lifeExp (yrs)', '#34d399', false));
+  charts['d_life_box']=c;
+})();
+
+// ── pop histogram (log10 scale midpoints)
+(function(){
+  const labels = DB.pop.hist.mids.map(v => `10^${v.toFixed(1)}`);
+  const c = echarts.init(document.getElementById('d_pop_hist'),'dark');
+  c.setOption({...darkBase,
+    tooltip:{trigger:'axis',backgroundColor:'#1e293b',borderColor:'#334155',textStyle:{color:'#e2e8f0'}},
+    grid:darkGrid(40,20,20,36),
+    xAxis:{type:'category',data:labels,axisLine:{lineStyle:{color:'#334155'}},
+           axisLabel:{color:'#64748b',fontSize:8,rotate:35}},
+    yAxis:{type:'value',name:'Freq',nameTextStyle:{color:'#64748b',fontSize:9},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9}},
+    series:[{type:'bar',data:DB.pop.hist.counts,barCategoryGap:'8%',
+      itemStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,
+        colorStops:[{offset:0,color:'#22d3ee'},{offset:1,color:'rgba(34,211,238,0.3)'}]}}}]
+  });
+  charts['d_pop_hist']=c;
+})();
+
+// ── pop box (log axis)
+(function(){
+  const c = echarts.init(document.getElementById('d_pop_box'),'dark');
+  c.setOption(boxOption(DB.pop.box, 'pop', '#22d3ee', true));
+  charts['d_pop_box']=c;
+})();
+
+// ── gdp histogram
+(function(){
+  const c = echarts.init(document.getElementById('d_gdp_hist'),'dark');
+  c.setOption({...darkBase,
+    tooltip:{trigger:'axis',backgroundColor:'#1e293b',borderColor:'#334155',textStyle:{color:'#e2e8f0'}},
+    grid:darkGrid(40,20,20,36),
+    xAxis:{type:'category',data:DB.gdp.hist.mids.map(v=>`$${(v/1000).toFixed(0)}k`),
+           axisLine:{lineStyle:{color:'#334155'}},axisLabel:{color:'#64748b',fontSize:9,rotate:35}},
+    yAxis:{type:'value',name:'Freq',nameTextStyle:{color:'#64748b',fontSize:9},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9}},
+    series:[{type:'bar',data:DB.gdp.hist.counts,barCategoryGap:'8%',
+      itemStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,
+        colorStops:[{offset:0,color:'#f59e0b'},{offset:1,color:'rgba(245,158,11,0.3)'}]}},
+      markLine:{silent:true,lineStyle:{color:'#3b82f6',type:'dashed',width:1.5},
+        data:[{name:'Mean',xAxis:3,label:{formatter:'Mean $11.5k',color:'#3b82f6',fontSize:9}}]}}]
+  });
+  charts['d_gdp_hist']=c;
+})();
+
+// ── gdp box
+(function(){
+  const c = echarts.init(document.getElementById('d_gdp_box'),'dark');
+  c.setOption(boxOption(DB.gdp.box, 'gdpPercap ($)', '#f59e0b', false));
+  charts['d_gdp_box']=c;
+})();
+
+// ── continent bar
+(function(){
+  const labels = ['Europe','Africa','Asia','Americas','Oceania','FSU'];
+  const counts = [1302,637,595,470,187,122];
+  const c = echarts.init(document.getElementById('d_cont_bar'),'dark');
+  c.setOption({...darkBase,
+    tooltip:{trigger:'axis',backgroundColor:'#1e293b',borderColor:'#334155',textStyle:{color:'#e2e8f0'}},
+    grid:darkGrid(55,20,20,30),
+    xAxis:{type:'category',data:labels,axisLine:{lineStyle:{color:'#334155'}},
+           axisLabel:{color:'#64748b',fontSize:11}},
+    yAxis:{type:'value',name:'Records',nameTextStyle:{color:'#64748b',fontSize:9},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9}},
+    series:[{type:'bar',data:counts,barMaxWidth:48,
+      itemStyle:{color:(p)=>COLORS[p.dataIndex],borderRadius:[4,4,0,0]},
+      label:{show:true,position:'top',fontSize:10,color:'#94a3b8'}}]
+  });
+  charts['d_cont_bar']=c;
+})();
+
+// ── year coverage bar
+(function(){
+  const labels=[1950,1951,1952,1953,1954,1955,1956,1957,1958,1959,1960,1961,1962,1963,1964,1965,1966,1967,1968,1969,1970,1971,1972,1973,1974,1975,1976,1977,1978,1979,1980,1981,1982,1983,1984,1985,1986,1987,1988,1989,1990,1991,1992,1993,1994,1995,1996,1997,1998,1999,2000,2001,2002,2003,2004,2005,2006,2007];
+  const counts=[39,24,144,24,24,24,24,144,25,25,26,26,151,26,26,27,27,156,27,27,27,27,168,32,27,27,27,171,27,27,27,27,171,27,27,27,27,171,27,27,32,33,183,33,33,33,33,184,33,33,33,33,187,33,32,30,18,183];
+  const c = echarts.init(document.getElementById('d_year_bar'),'dark');
+  c.setOption({...darkBase,
+    tooltip:{trigger:'axis',backgroundColor:'#1e293b',borderColor:'#334155',textStyle:{color:'#e2e8f0'},
+             formatter:(p)=>`Year ${p[0].name}: ${p[0].value} records`},
+    grid:darkGrid(40,20,20,30),
+    xAxis:{type:'category',data:labels,axisLine:{lineStyle:{color:'#334155'}},
+           axisLabel:{color:'#64748b',fontSize:9,interval:4}},
+    yAxis:{type:'value',name:'Records',nameTextStyle:{color:'#64748b',fontSize:9},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9}},
+    series:[{type:'bar',data:counts,barCategoryGap:'15%',
+      itemStyle:{color:'#a78bfa',opacity:0.8}}]
+  });
+  charts['d_year_bar']=c;
+})();
+
+// ── Correlation charts ────────────────────────────────────────
+
+// helper: build correlation heatmap from 3×3 matrix
+function corrHeatmap(id, matrix, cols, title) {
+  const data = [];
+  cols.forEach((r,ri) => cols.forEach((c,ci) => data.push([ci, ri, matrix[ri][ci]])));
+  const ch = echarts.init(document.getElementById(id), 'dark');
+  ch.setOption({
+    ...darkBase,
+    tooltip:{ formatter: p => `${cols[p.data[1]]} ↔ ${cols[p.data[0]]}<br>r = ${p.data[2]}` },
+    grid: { left:80, right:20, top:50, bottom:60 },
+    xAxis:{ type:'category', data:cols, axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#94a3b8',fontSize:11} },
+    yAxis:{ type:'category', data:[...cols].reverse(), axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#94a3b8',fontSize:11} },
+    visualMap:{
+      min:-1, max:1, calculable:false, orient:'horizontal',
+      left:'center', bottom:4, itemWidth:14, itemHeight:100,
+      text:['+1','−1'], textStyle:{color:'#64748b',fontSize:9},
+      inRange:{ color:['#ef4444','#1e293b','#10b981'] }
+    },
+    series:[{ type:'heatmap', data,
+      label:{ show:true, formatter: p => p.data[2].toFixed(2), fontSize:13, fontWeight:700,
+              color: p => Math.abs(p.data[2]) > 0.5 ? '#fff' : '#94a3b8' } }]
+  });
+  charts[id] = ch;
+}
+
+const COLS = ['lifeExp','pop','gdpPercap'];
+const PEARSON_M  = [[1,-0.0061,0.6338],[-0.0061,1,-0.046],[0.6338,-0.046,1]];
+const SPEARMAN_M = [[1,0.1269,0.877],[0.1269,1,0.052],[0.877,0.052,1]];
+corrHeatmap('corr_pearson',  PEARSON_M,  COLS, 'Pearson');
+corrHeatmap('corr_spearman', SPEARMAN_M, COLS, 'Spearman');
+
+// GDP vs lifeExp scatter — all years 300 samples
+(function(){
+  const raw = {"Africa":[{"x":5745,"y":61.37},{"x":2449,"y":43.08},{"x":4910,"y":58.01},{"x":2277,"y":40.96},{"x":3521,"y":30.02},{"x":1601,"y":43.08},{"x":5023,"y":67.74},{"x":5288,"y":70.99},{"x":2550,"y":48.3},{"x":4183,"y":54.52},{"x":724,"y":44.74},{"x":3247,"y":51.41},{"x":1217,"y":45.68},{"x":2082,"y":54.79},{"x":5581,"y":71.34},{"x":3828,"y":31.9}],"Americas":[{"x":5911,"y":62.49},{"x":12779,"y":75.32},{"x":9066,"y":72.39},{"x":13172,"y":78.55},{"x":7007,"y":72.89},{"x":8948,"y":78.27},{"x":5728,"y":71.88},{"x":5186,"y":70.26},{"x":3548,"y":70.2},{"x":11978,"y":76.19},{"x":2749,"y":72.9},{"x":9809,"y":75.54},{"x":4173,"y":71.75},{"x":7409,"y":71.42},{"x":42952,"y":78.24},{"x":10611,"y":76.38},{"x":11416,"y":73.75}],"Asia":[{"x":779,"y":28.8},{"x":4959,"y":72.96},{"x":47143,"y":79.97},{"x":25523,"y":80.75},{"x":31656,"y":82.6},{"x":23348,"y":78.62},{"x":47307,"y":77.59},{"x":10461,"y":71.99},{"x":12452,"y":74.24},{"x":944,"y":62.07},{"x":1091,"y":63.78},{"x":22316,"y":75.64},{"x":2606,"y":65.48},{"x":3190,"y":71.69},{"x":82011,"y":75.59},{"x":21655,"y":72.78},{"x":2442,"y":74.25}],"Europe":[{"x":36126,"y":79.83},{"x":33693,"y":79.44},{"x":26003,"y":79.03},{"x":35278,"y":78.33},{"x":19967,"y":71.37},{"x":33207,"y":79.31},{"x":30470,"y":80.66},{"x":32170,"y":79.41},{"x":27538,"y":79.48},{"x":36181,"y":81.76},{"x":40676,"y":78.89},{"x":28570,"y":80.55},{"x":36798,"y":79.76},{"x":49357,"y":80.2},{"x":33203,"y":79.42},{"x":37506,"y":81.7}],"FSU":[{"x":10274,"y":69.03},{"x":10313,"y":67.0},{"x":16539,"y":72.67},{"x":16667,"y":72.96},{"x":13821,"y":65.47},{"x":6549,"y":67.86}],"Oceania":[{"x":34435,"y":81.24},{"x":25185,"y":80.2},{"x":4118,"y":68.77}]};
+  const series = Object.entries(raw).map(([name,pts],i) => ({
+    name, type:'scatter', data: pts.map(p=>[p.x, p.y]),
+    symbolSize:7, itemStyle:{color:COLORS[i],opacity:0.75}
+  }));
+  const c = echarts.init(document.getElementById('corr_gdp_life'),'dark');
+  c.setOption({...darkBase, color:COLORS,
+    tooltip:{trigger:'item',backgroundColor:'#1e293b',borderColor:'#334155',textStyle:{color:'#e2e8f0'},
+             formatter:p=>`GDP: $${p.data[0].toLocaleString()}<br>Life Exp: ${p.data[1]} yrs`},
+    legend:{top:0,textStyle:{color:'#94a3b8',fontSize:11}},
+    grid:darkGrid(55,30,36,42),
+    xAxis:{type:'log',name:'GDP per Capita (USD)',nameLocation:'middle',nameGap:28,
+           nameTextStyle:{color:'#64748b',fontSize:10},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9,formatter:v=>'$'+v.toLocaleString()}},
+    yAxis:{type:'value',min:25,name:'Life Exp (yrs)',nameTextStyle:{color:'#64748b',fontSize:10},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:10}},
+    series
+  });
+  charts['corr_gdp_life']=c;
+})();
+
+// log(GDP) vs lifeExp 2007
+(function(){
+  const raw2007 = {"Africa":[[2.989,43.83],[3.794,72.3],[3.681,42.73],[3.085,52.3],[2.634,49.58],[3.31,50.43],[3.506,71.68],[2.849,44.74],[3.231,50.65],[3.994,65.15],[2.444,46.46],[3.56,55.32],[3.188,48.33],[3.319,54.11],[3.196,42.59],[2.618,45.68],[4.081,73.95],[3.019,59.44],[2.88,48.3],[3.018,54.47],[3.256,64.16],[4.04,71.16],[2.916,42.08],[3.682,52.91],[2.792,56.87],[3.304,46.86],[2.936,46.24],[3.233,63.06],[2.936,42.57],[2.967,48.16],[3.967,49.34],[3.415,58.56],[3.654,39.61],[3.044,52.52],[2.946,58.42],[3.851,73.92],[3.024,51.54],[3.104,42.38],[2.672,43.49]],"Americas":[[4.107,75.32],[3.582,65.55],[3.957,72.39],[4.12,78.55],[3.845,72.89],[3.984,78.78],[3.952,78.27],[3.78,72.23],[3.837,74.99],[3.758,71.88],[3.715,70.26],[3.55,70.2],[3.865,72.57],[4.078,76.19],[3.439,72.9],[3.992,75.54],[3.62,71.75],[3.87,71.42],[4.633,78.24],[4.026,76.38],[4.058,73.75]],"Asia":[[2.989,43.83],[3.887,67.49],[4.473,75.64],[3.143,64.06],[3.676,65.62],[4.681,77.12],[3.234,59.72],[3.696,72.96],[3.39,64.7],[3.549,70.65],[4.065,70.96],[3.65,59.55],[4.407,80.75],[4.5,82.6],[3.655,72.53],[4.368,78.62],[4.675,77.59],[4.02,71.99],[4.733,80.72],[4.095,74.24],[3.491,66.8],[2.975,62.07],[3.038,63.78],[4.349,75.64],[3.416,65.48],[3.504,71.69],[4.914,75.59],[4.336,72.78],[4.673,79.97],[3.599,72.4],[3.622,74.14],[4.458,78.4],[3.873,70.62],[4.568,78.67],[3.387,74.25],[3.358,62.7]],"Europe":[[3.774,76.42],[4.558,79.83],[4.528,79.44],[3.872,74.85],[4.028,73.0],[4.165,75.75],[4.415,79.03],[4.547,76.49],[4.548,78.33],[4.301,71.37],[4.521,79.31],[4.483,80.66],[4.481,80.66],[4.44,79.41],[4.44,79.48],[4.255,73.34],[4.558,81.76],[4.609,78.89],[4.456,80.55],[3.966,74.54],[4.566,79.76],[4.693,80.2],[4.187,75.56],[4.312,78.1],[4.034,72.48],[3.991,74.0],[4.271,74.66],[4.411,77.93],[4.453,80.94],[4.53,80.88],[3.927,71.78],[4.521,79.42]],"FSU":[[4.011,69.03],[4.014,67.0],[4.219,72.67],[4.222,72.96],[4.141,65.47],[3.816,67.86]],"Oceania":[[4.537,81.24],[4.401,80.2],[3.615,68.77]]};
+  const series2007 = Object.entries(raw2007).map(([name,pts],i) => ({
+    name, type:'scatter', data: pts,
+    symbolSize:7, itemStyle:{color:COLORS[i],opacity:0.8}
+  }));
+  const c = echarts.init(document.getElementById('corr_log_life_2007'),'dark');
+  c.setOption({...darkBase, color:COLORS,
+    tooltip:{trigger:'item',backgroundColor:'#1e293b',borderColor:'#334155',textStyle:{color:'#e2e8f0'},
+             formatter:p=>`log₁₀(GDP): ${p.data[0]}<br>Life Exp: ${p.data[1]} yrs`},
+    legend:{top:0,textStyle:{color:'#94a3b8',fontSize:10}},
+    grid:darkGrid(50,20,36,40),
+    xAxis:{type:'value',name:'log₁₀(GDP per Capita)',nameLocation:'middle',nameGap:28,
+           nameTextStyle:{color:'#64748b',fontSize:9},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9}},
+    yAxis:{type:'value',min:35,name:'Life Exp (yrs)',nameTextStyle:{color:'#64748b',fontSize:9},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9}},
+    series: series2007
+  });
+  charts['corr_log_life_2007']=c;
+})();
+
+// pop vs lifeExp scatter (log pop axis)
+(function(){
+  const popLife = {"Africa":[[5212416,38.49],[9279525,43.08],[4232095,30.02],[9240934,30.33],[5894858,37.93],[14761785,54.52],[14880372,38.44],[4826015,34.0],[16317921,41.67],[1030585,43.16],[311025,50.04],[12760499,51.41],[10267083,31.9],[14619745,66.3],[9875024,40.96],[5247469,35.99]],"Americas":[[17876956,62.49],[19610538,64.4],[9066393,53.98],[9119152,54.74],[9947418,55.09],[7322858,69.75],[42459514,65.61],[3838168,53.63],[150448339,51.74],[8360688,61.47],[3300000,57.47],[14785584,59.5],[9479100,56.0],[4318137,45.03],[293479699,69.39],[11178650,56.0],[5048043,57.21]],"Asia":[[8425333,28.8],[556263527,44.0],[372000000,37.37],[6446316,51.78],[22284500,65.39],[29072015,69.15],[529399,69.94],[7322858,54.11],[9718000,53.82],[60397973,56.08],[1282697,55.23],[21289402,46.31],[21658278,47.81],[9240934,30.33]],"Europe":[[2287985,69.94],[8148312,66.8],[8730405,67.41],[10505168,68.9],[9134882,66.87],[3581655,68.17],[4815696,65.94],[4334000,69.86],[6632000,69.6],[10538871,67.41],[3645073,66.78],[2952156,69.5],[3530000,66.07],[1282697,55.23]],"FSU":[[2152370,71.17],[3428038,72.95],[3326498,71.58],[1533070,67.85],[11537966,34.02]],"Oceania":[[12937200,71.41],[3882067,70.26],[3193942,70.26],[2229407,69.39],[1994794,69.39]]};
+  const seriesPop = Object.entries(popLife).map(([name,pts],i)=>({
+    name, type:'scatter', data:pts,
+    symbolSize:5, itemStyle:{color:COLORS[i],opacity:0.6}
+  }));
+  const c = echarts.init(document.getElementById('corr_pop_life'),'dark');
+  c.setOption({...darkBase, color:COLORS,
+    tooltip:{trigger:'item',backgroundColor:'#1e293b',borderColor:'#334155',textStyle:{color:'#e2e8f0'},
+             formatter:p=>`Pop: ${(p.data[0]/1e6).toFixed(1)}M<br>Life Exp: ${p.data[1]} yrs`},
+    legend:{show:false},
+    grid:darkGrid(50,20,20,40),
+    xAxis:{type:'log',name:'Population (log scale)',nameLocation:'middle',nameGap:28,
+           nameTextStyle:{color:'#64748b',fontSize:9},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9,formatter:v=>v>=1e9?`${(v/1e9).toFixed(1)}B`:v>=1e6?`${(v/1e6).toFixed(0)}M`:v>=1e3?`${(v/1e3).toFixed(0)}K`:v}},
+    yAxis:{type:'value',min:25,name:'Life Exp (yrs)',nameTextStyle:{color:'#64748b',fontSize:9},
+           axisLine:{lineStyle:{color:'#334155'}},splitLine:{lineStyle:{color:'#1e293b'}},
+           axisLabel:{color:'#64748b',fontSize:9}},
+    series: seriesPop
+  });
+  charts['corr_pop_life']=c;
+})();
+
+// (c1/c2 containers don't exist in the page - removed, they crashed the init sequence)
+initC4('c4'); initC3('c3');   // ch1
+initC6('c6'); initC2('c2b'); // ch2
+initC7('c7'); initC5('c5'); initC1('c1b'); // ch3
+initC8();                     // ch4
+</script>
+</body>
+</html>
